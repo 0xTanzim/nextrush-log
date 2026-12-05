@@ -4,10 +4,10 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-    detectRuntime,
-    getEnvVar,
-    getRuntime,
-    resetRuntimeCache,
+  detectRuntime,
+  getEnvVar,
+  getRuntime,
+  resetRuntimeCache,
 } from '../src/runtime/index.js';
 
 describe('detectRuntime', () => {
@@ -81,6 +81,8 @@ describe('getEnvVar', () => {
   it('should read NODE_ENV', () => {
     const nodeEnv = getEnvVar('NODE_ENV');
     // In test environment, NODE_ENV is usually 'test'
-    expect(typeof nodeEnv === 'string' || typeof nodeEnv === 'undefined').toBe(true);
+    expect(typeof nodeEnv === 'string' || typeof nodeEnv === 'undefined').toBe(
+      true,
+    );
   });
 });

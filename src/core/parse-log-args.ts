@@ -16,7 +16,10 @@ export interface ParsedLogArgs {
 }
 
 /** Read an object's own value at `key` without invoking any throwing getter's effect on the caller. */
-function readOwnPropertySafely(obj: object, key: string): { ok: true; value: unknown } | { ok: false } {
+function readOwnPropertySafely(
+  obj: object,
+  key: string,
+): { ok: true; value: unknown } | { ok: false } {
   try {
     return { ok: true, value: (obj as Record<string, unknown>)[key] };
   } catch {
@@ -53,7 +56,11 @@ export function parseLogArgs(args: unknown[]): ParsedLogArgs {
       message = message ? `${message} ${arg}` : arg;
     } else if (arg !== null && typeof arg === 'object') {
       mergeDataSafely(data, arg as LogContext);
-    } else if (typeof arg === 'number' || typeof arg === 'boolean' || typeof arg === 'bigint') {
+    } else if (
+      typeof arg === 'number' ||
+      typeof arg === 'boolean' ||
+      typeof arg === 'bigint'
+    ) {
       const argStr = String(arg);
       message = message ? `${message} ${argStr}` : argStr;
     }

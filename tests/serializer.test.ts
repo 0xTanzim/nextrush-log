@@ -5,13 +5,13 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-    createSerializationOptions,
-    DEFAULT_SENSITIVE_KEYS,
-    isError,
-    mergeSensitiveKeys,
-    safeSerialize,
-    serializeError,
-    shouldRedact,
+  createSerializationOptions,
+  DEFAULT_SENSITIVE_KEYS,
+  isError,
+  mergeSensitiveKeys,
+  safeSerialize,
+  serializeError,
+  shouldRedact,
 } from '../src/serializer/index.js';
 
 describe('safeSerialize', () => {
@@ -64,12 +64,16 @@ describe('safeSerialize', () => {
     });
 
     it('should handle functions', () => {
-      function myFunc(): void { /* empty function for test */ }
+      function myFunc(): void {
+        /* empty function for test */
+      }
       expect(safeSerialize(myFunc, defaultOptions)).toBe('[Function: myFunc]');
     });
 
     it('should handle anonymous functions', () => {
-      const anonymousFn: () => void = function() { /* empty */ };
+      const anonymousFn: () => void = function () {
+        /* empty */
+      };
       expect(safeSerialize(anonymousFn, defaultOptions)).toBe(
         '[Function: anonymousFn]',
       );
@@ -84,7 +88,9 @@ describe('safeSerialize', () => {
 
     it('should handle nested objects', () => {
       const obj = { a: { b: { c: 1 } } };
-      expect(safeSerialize(obj, defaultOptions)).toEqual({ a: { b: { c: 1 } } });
+      expect(safeSerialize(obj, defaultOptions)).toEqual({
+        a: { b: { c: 1 } },
+      });
     });
 
     it('should truncate objects with more keys than maxKeys', () => {
@@ -106,7 +112,10 @@ describe('safeSerialize', () => {
         obj[`key${i}`] = i;
       }
 
-      const result = safeSerialize(obj, defaultOptions) as Record<string, unknown>;
+      const result = safeSerialize(obj, defaultOptions) as Record<
+        string,
+        unknown
+      >;
       const resultKeys = Object.keys(result);
 
       expect(resultKeys).toHaveLength(101); // 100 keys + truncation marker
@@ -262,7 +271,9 @@ describe('safeSerialize', () => {
 
       const result = safeSerialize(obj, options) as Record<string, unknown>;
       expect(result['a']).toBeDefined();
-      expect((result['a'] as Record<string, unknown>)['b']).toBe('[Max Depth Reached]');
+      expect((result['a'] as Record<string, unknown>)['b']).toBe(
+        '[Max Depth Reached]',
+      );
     });
   });
 
@@ -315,7 +326,9 @@ describe('serializeError', () => {
 
     expect(result.message).toBe('Wrapper error');
     expect(result.cause).toBeDefined();
-    expect((result.cause as Record<string, unknown>)['message']).toBe('Root cause');
+    expect((result.cause as Record<string, unknown>)['message']).toBe(
+      'Root cause',
+    );
   });
 
   it('should serialize error with custom properties', () => {
@@ -401,7 +414,10 @@ describe('serializeError', () => {
   });
 
   it('should truncate AggregateError with more than 10 errors', () => {
-    const errors = Array.from({ length: 15 }, (_, i) => new Error(`Error ${i}`));
+    const errors = Array.from(
+      { length: 15 },
+      (_, i) => new Error(`Error ${i}`),
+    );
     const aggError = new AggregateError(errors, 'Many errors');
 
     const result = serializeError(aggError, defaultOptions);
@@ -491,24 +507,36 @@ describe('nested error serialization (DEAD-1 regression)', () => {
 
 describe('redaction', () => {
   it('should identify sensitive keys', () => {
-    expect(shouldRedact('password', DEFAULT_SENSITIVE_KEYS as string[])).toBe(true);
-    expect(shouldRedact('apiKey', DEFAULT_SENSITIVE_KEYS as string[])).toBe(true);
-    expect(shouldRedact('authorization', DEFAULT_SENSITIVE_KEYS as string[])).toBe(
+    expect(shouldRedact('password', DEFAULT_SENSITIVE_KEYS as string[])).toBe(
       true,
     );
-    expect(shouldRedact('username', DEFAULT_SENSITIVE_KEYS as string[])).toBe(false);
+    expect(shouldRedact('apiKey', DEFAULT_SENSITIVE_KEYS as string[])).toBe(
+      true,
+    );
+    expect(
+      shouldRedact('authorization', DEFAULT_SENSITIVE_KEYS as string[]),
+    ).toBe(true);
+    expect(shouldRedact('username', DEFAULT_SENSITIVE_KEYS as string[])).toBe(
+      false,
+    );
   });
 
   it('should be case-insensitive', () => {
-    expect(shouldRedact('PASSWORD', DEFAULT_SENSITIVE_KEYS as string[])).toBe(true);
-    expect(shouldRedact('ApiKey', DEFAULT_SENSITIVE_KEYS as string[])).toBe(true);
+    expect(shouldRedact('PASSWORD', DEFAULT_SENSITIVE_KEYS as string[])).toBe(
+      true,
+    );
+    expect(shouldRedact('ApiKey', DEFAULT_SENSITIVE_KEYS as string[])).toBe(
+      true,
+    );
   });
 
   it('should match partial keys', () => {
-    expect(shouldRedact('userPassword', DEFAULT_SENSITIVE_KEYS as string[])).toBe(
+    expect(
+      shouldRedact('userPassword', DEFAULT_SENSITIVE_KEYS as string[]),
+    ).toBe(true);
+    expect(shouldRedact('my_api_key', DEFAULT_SENSITIVE_KEYS as string[])).toBe(
       true,
     );
-    expect(shouldRedact('my_api_key', DEFAULT_SENSITIVE_KEYS as string[])).toBe(true);
   });
 
   it('should redact sensitive values in objects', () => {
@@ -525,7 +553,9 @@ describe('redaction', () => {
     const result = safeSerialize(obj, options) as Record<string, unknown>;
     expect(result['username']).toBe('john');
     expect(result['password']).toBe('[REDACTED]');
-    expect((result['data'] as Record<string, unknown>)['apiKey']).toBe('[REDACTED]');
+    expect((result['data'] as Record<string, unknown>)['apiKey']).toBe(
+      '[REDACTED]',
+    );
   });
 
   it('should merge custom sensitive keys', () => {
@@ -637,6 +667,10 @@ describe('isError', () => {
   });
 
   it('should return false for functions', () => {
-    expect(isError(() => { /* empty */ })).toBe(false);
+    expect(
+      isError(() => {
+        /* empty */
+      }),
+    ).toBe(false);
   });
 });

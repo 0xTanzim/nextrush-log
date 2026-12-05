@@ -12,23 +12,23 @@
 import { getAsyncContext } from '../context/index.js';
 import { getProcessId, getRuntime } from '../runtime/index.js';
 import {
-    createSerializationOptions,
-    mergeSensitiveKeys,
-    safeSerialize,
-    sanitizeContext,
-    serializeError,
+  createSerializationOptions,
+  mergeSensitiveKeys,
+  safeSerialize,
+  sanitizeContext,
+  serializeError,
 } from '../serializer/index.js';
 import { outputToConsole } from '../transport/console.js';
 import type {
-    ILogger,
-    LogContext,
-    LogEntry,
-    LoggerOptions,
-    LogLevel,
-    LogTransport,
-    ResolvedLoggerOptions,
-    SerializationOptions,
-    Timer,
+  ILogger,
+  LogContext,
+  LogEntry,
+  LoggerOptions,
+  LogLevel,
+  LogTransport,
+  ResolvedLoggerOptions,
+  SerializationOptions,
+  Timer,
 } from '../types/index.js';
 import { formatTimestamp, getTime } from '../utils/time.js';
 import { getGlobalConfig, isNamespaceEnabled } from './config.js';
@@ -77,7 +77,8 @@ export class Logger implements ILogger {
   /** Effective minimum level: singleton `configure` + per-logger + env baseline */
   private getEffectiveMinLevel(): LogLevel {
     const g = getGlobalConfig();
-    const floor = this.explicitUserMin ?? g.defaults.minLevel ?? this.envBaselineMin;
+    const floor =
+      this.explicitUserMin ?? g.defaults.minLevel ?? this.envBaselineMin;
     if (g.minLevel === undefined) {
       return floor;
     }
@@ -135,9 +136,18 @@ export class Logger implements ILogger {
 
   private emit(entry: LogEntry): void {
     if (!this.options.silent) {
-      outputToConsole(entry, this.options.pretty, this.options.colors, getRuntime().isBrowser);
+      outputToConsole(
+        entry,
+        this.options.pretty,
+        this.options.colors,
+        getRuntime().isBrowser,
+      );
     }
-    executeTransports(entry, getGlobalConfig().transports, this.options.transports);
+    executeTransports(
+      entry,
+      getGlobalConfig().transports,
+      this.options.transports,
+    );
   }
 
   /**
@@ -164,13 +174,17 @@ export class Logger implements ILogger {
 
       const entry = this.buildEntry(level, message);
 
-      const correlationId = this.options.correlationId ?? asyncContext?.correlationId;
+      const correlationId =
+        this.options.correlationId ?? asyncContext?.correlationId;
       if (correlationId) {
         entry.correlationId = correlationId;
       }
 
       if (Object.keys(combinedData).length > 0) {
-        entry.data = safeSerialize(combinedData, serializationOpts) as LogContext;
+        entry.data = safeSerialize(
+          combinedData,
+          serializationOpts,
+        ) as LogContext;
       }
 
       if (error) {
@@ -236,11 +250,17 @@ export class Logger implements ILogger {
         const duration = getTime() - start;
 
         try {
-          const entry = this.buildEntry('debug', message ?? `${timerLabel} completed`);
+          const entry = this.buildEntry(
+            'debug',
+            message ?? `${timerLabel} completed`,
+          );
           entry.performance = { duration };
 
           if (context) {
-            entry.data = safeSerialize(context, this.getSerializationOptions()) as LogContext;
+            entry.data = safeSerialize(
+              context,
+              this.getSerializationOptions(),
+            ) as LogContext;
           }
           if (this.options.correlationId) {
             entry.correlationId = this.options.correlationId;
@@ -250,7 +270,10 @@ export class Logger implements ILogger {
             this.emit(entry);
           }
         } catch (internalError) {
-          console.error(`[@nextrush/log] internal timer failure (context="${this.context}"):`, internalError);
+          console.error(
+            `[@nextrush/log] internal timer failure (context="${this.context}"):`,
+            internalError,
+          );
         }
 
         return duration;
@@ -267,9 +290,18 @@ export class Logger implements ILogger {
    * // Logs will have context "MyService:database"
    * ```
    */
-  child(additionalContext: string, options: Partial<LoggerOptions> = {}): Logger {
-    const newContext = additionalContext ? `${this.context}:${additionalContext}` : this.context;
-    const childOptions = deriveChildOptions(this.options, this.explicitUserMin, options);
+  child(
+    additionalContext: string,
+    options: Partial<LoggerOptions> = {},
+  ): Logger {
+    const newContext = additionalContext
+      ? `${this.context}:${additionalContext}`
+      : this.context;
+    const childOptions = deriveChildOptions(
+      this.options,
+      this.explicitUserMin,
+      options,
+    );
     return new Logger(newContext, childOptions);
   }
 

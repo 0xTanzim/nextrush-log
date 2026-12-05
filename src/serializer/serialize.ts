@@ -97,11 +97,15 @@ export function safeSerialize(
 
   // Handle objects
   if (type === 'object') {
-    return serializeObject(value as object, options);
+    return serializeObject(value, options);
   }
 
   // Fallback for unknown types - primitives should be stringifiable
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
     return String(value);
   }
   return '[Unknown Type]';
@@ -178,7 +182,10 @@ const OBJECT_TYPE_HANDLERS: readonly (readonly [
     (v) => typeof URL !== 'undefined' && v instanceof URL,
     (v) => (v as URL).toString(),
   ],
-  [(v) => v instanceof Map, (v, o) => serializeMap(v as Map<unknown, unknown>, o)],
+  [
+    (v) => v instanceof Map,
+    (v, o) => serializeMap(v as Map<unknown, unknown>, o),
+  ],
   [(v) => v instanceof Set, (v, o) => serializeSet(v as Set<unknown>, o)],
   [
     (v) => typeof WeakMap !== 'undefined' && v instanceof WeakMap,
@@ -198,7 +205,8 @@ const OBJECT_TYPE_HANDLERS: readonly (readonly [
   ],
   [
     (v) =>
-      typeof SharedArrayBuffer !== 'undefined' && v instanceof SharedArrayBuffer,
+      typeof SharedArrayBuffer !== 'undefined' &&
+      v instanceof SharedArrayBuffer,
     (v) => `[SharedArrayBuffer: ${(v as SharedArrayBuffer).byteLength} bytes]`,
   ],
   [
@@ -211,10 +219,7 @@ const OBJECT_TYPE_HANDLERS: readonly (readonly [
   [(v) => v instanceof Promise, () => PLACEHOLDERS.PROMISE],
   [(v) => isGenerator(v), () => PLACEHOLDERS.GENERATOR],
   [(v) => isAsyncGenerator(v), () => PLACEHOLDERS.ASYNC_GENERATOR],
-  [
-    (v) => Array.isArray(v),
-    (v, o) => serializeArray(v as unknown[], o),
-  ],
+  [(v) => Array.isArray(v), (v, o) => serializeArray(v as unknown[], o)],
 ];
 
 /**

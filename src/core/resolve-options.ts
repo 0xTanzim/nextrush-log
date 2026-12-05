@@ -9,10 +9,10 @@
 
 import { getEnvVar, isProductionBuild } from '../runtime/index.js';
 import type {
-    LoggerEnvironment,
-    LoggerOptions,
-    LogLevel,
-    ResolvedLoggerOptions,
+  LoggerEnvironment,
+  LoggerOptions,
+  LogLevel,
+  ResolvedLoggerOptions,
 } from '../types/index.js';
 import type { GlobalLoggerConfig } from './config.js';
 
@@ -64,8 +64,11 @@ function resolveEnvironment(
   return { env: 'development', wasDetected: false };
 }
 
-export function resolveLoggerOptions(input: ResolveOptionsInput): ResolveOptionsResult {
-  const { options, explicitUserMin, globalConfig, runtimeSupportsColors } = input;
+export function resolveLoggerOptions(
+  input: ResolveOptionsInput,
+): ResolveOptionsResult {
+  const { options, explicitUserMin, globalConfig, runtimeSupportsColors } =
+    input;
 
   const { env, wasDetected } = resolveEnvironment(options, globalConfig);
   const isDev = env === 'development';
@@ -76,7 +79,11 @@ export function resolveLoggerOptions(input: ResolveOptionsInput): ResolveOptions
     getEnvVar('ENABLE_DEBUG_LOGS') === 'true' || getEnvVar('DEBUG') === 'true';
 
   const defaults = globalConfig.defaults;
-  const defaultMinLevel: LogLevel = isProd ? (enableDebug ? 'debug' : 'info') : 'trace';
+  const defaultMinLevel: LogLevel = isProd
+    ? enableDebug
+      ? 'debug'
+      : 'info'
+    : 'trace';
   const defaultPretty = isDev || isTest;
   const defaultColors = runtimeSupportsColors && (isDev || isTest);
   // Fail safe: redact by default unless we positively know we're in a
@@ -93,7 +100,8 @@ export function resolveLoggerOptions(input: ResolveOptionsInput): ResolveOptions
     metadata: { ...defaults.metadata, ...options.metadata },
     sensitiveKeys: options.sensitiveKeys ?? defaults.sensitiveKeys ?? [],
     maxDepth: options.maxDepth ?? defaults.maxDepth ?? 10,
-    maxStringLength: options.maxStringLength ?? defaults.maxStringLength ?? 10000,
+    maxStringLength:
+      options.maxStringLength ?? defaults.maxStringLength ?? 10000,
     maxArrayLength: options.maxArrayLength ?? defaults.maxArrayLength ?? 100,
     samplingRate: options.samplingRate ?? defaults.samplingRate ?? 0.1,
     silent: options.silent ?? defaults.silent ?? false,

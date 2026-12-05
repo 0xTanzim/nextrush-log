@@ -4,10 +4,10 @@
  */
 
 import type {
-    BatchTransport,
-    BatchTransportOptions,
-    LogEntry,
-    LogTransport,
+  BatchTransport,
+  BatchTransportOptions,
+  LogEntry,
+  LogTransport,
 } from '../types/index.js';
 
 /** Default batch transport options */

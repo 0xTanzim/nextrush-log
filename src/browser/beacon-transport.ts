@@ -37,7 +37,9 @@ export function createBeaconTransport(
   const send = (entries: LogEntry[]): boolean => {
     if (!isBrowser() || entries.length === 0) return false;
     try {
-      const blob = new Blob([JSON.stringify(entries)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(entries)], {
+        type: 'application/json',
+      });
       return navigator.sendBeacon(endpoint, blob);
     } catch {
       return false;

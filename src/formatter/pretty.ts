@@ -51,14 +51,17 @@ function padLevel(level: LogLevel): string {
  * avoid a cross-package import.
  */
 function stripControlChars(value: string): string {
-  // eslint-disable-next-line no-control-regex -- intentionally matching control chars
+  // oxlint-disable-next-line eslint/no-control-regex -- intentionally matching control chars
   return value.replace(/[\r\n\t\x00-\x1F\x7F\x80-\x9F]/g, '');
 }
 
 /**
  * Format a log entry for terminal output
  */
-export function formatPrettyTerminal(entry: LogEntry, useColors: boolean): string {
+export function formatPrettyTerminal(
+  entry: LogEntry,
+  useColors: boolean,
+): string {
   const c = getColors(useColors);
   const levelColor = useColors ? LEVEL_COLORS[entry.level] : '';
   const icon = terminalIcon(entry.level);
@@ -66,10 +69,14 @@ export function formatPrettyTerminal(entry: LogEntry, useColors: boolean): strin
   const parts: string[] = [];
 
   // Timestamp
-  parts.push(`${c.gray}${formatPrettyTimestamp(new Date(entry.timestamp))}${c.reset}`);
+  parts.push(
+    `${c.gray}${formatPrettyTimestamp(new Date(entry.timestamp))}${c.reset}`,
+  );
 
   // Level with icon
-  parts.push(`${levelColor}${c.bold}${icon} [${padLevel(entry.level)}]${c.reset}`);
+  parts.push(
+    `${levelColor}${c.bold}${icon} [${padLevel(entry.level)}]${c.reset}`,
+  );
 
   // Context
   parts.push(`${c.blue}[${entry.context}]${c.reset}`);
@@ -133,7 +140,8 @@ function formatValuePretty(value: unknown, useColors: boolean): string {
 
   const type = typeof value;
 
-  if (type === 'string') return `${c.yellow}"${stripControlChars(String(value))}"${c.reset}`;
+  if (type === 'string')
+    return `${c.yellow}"${stripControlChars(String(value))}"${c.reset}`;
   if (type === 'number') return `${c.magenta}${String(value)}${c.reset}`;
   if (type === 'boolean') return `${c.green}${String(value)}${c.reset}`;
 
@@ -151,8 +159,7 @@ function formatValuePretty(value: unknown, useColors: boolean): string {
     if (keys.length === 0) return `${c.dim}{}${c.reset}`;
     if (keys.length <= 2) {
       const pairs = keys.map(
-        (k) =>
-          `${k}: ${formatValuePretty(obj[k], useColors)}`,
+        (k) => `${k}: ${formatValuePretty(obj[k], useColors)}`,
       );
       return `{ ${pairs.join(', ')} }`;
     }
@@ -160,7 +167,11 @@ function formatValuePretty(value: unknown, useColors: boolean): string {
   }
 
   // Primitives are safely stringifiable
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
     return String(value);
   }
   return '[Unknown]';
@@ -192,7 +203,9 @@ function formatErrorPretty(error: SerializedError, useColors: boolean): string {
 
   if (error.cause && typeof error.cause === 'object' && 'name' in error.cause) {
     const cause = error.cause as { name: string; message: string };
-    lines.push(`${c.dim}  Caused by: ${cause.name} - ${cause.message}${c.reset}`);
+    lines.push(
+      `${c.dim}  Caused by: ${cause.name} - ${cause.message}${c.reset}`,
+    );
   }
 
   return lines.join('\n');

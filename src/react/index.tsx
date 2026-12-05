@@ -21,14 +21,15 @@
 
 import type { ComponentType, ErrorInfo, ReactNode } from 'react';
 import {
-    Component,
-    createContext,
-    createElement,
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useRef,
+  Component,
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
 } from 'react';
 
 import type { GlobalLoggerConfig } from '../core/index.js';
@@ -86,27 +87,31 @@ export function LoggerProvider(props: LoggerProviderProps): ReactNode {
     }
   }, [globalConfigProp]);
 
-  const loggerRef = useRef<Logger | null>(null);
+  const [logger] = useState(() => createLogger(context, options));
   const childLoggersRef = useRef(new Map<string, Logger>());
 
-  loggerRef.current ??= createLogger(context, options);
+  const getLogger = useCallback(
+    (childContext: string): Logger => {
+      const cache = childLoggersRef.current;
+      const existing = cache.get(childContext);
+      if (existing) return existing;
 
-  const getLogger = useCallback((childContext: string): Logger => {
-    const cache = childLoggersRef.current;
-    const existing = cache.get(childContext);
-    if (existing) return existing;
+      const child = logger.child(childContext);
+      cache.set(childContext, child);
+      return child;
+    },
+    [logger],
+  );
 
-    const parent = loggerRef.current;
-    const child = parent ? parent.child(childContext) : createLogger(childContext, options);
-    cache.set(childContext, child);
-    return child;
-  }, [options]);
+  const value = useMemo(
+    (): LoggerContextValue => ({
+      logger,
+      getLogger,
+    }),
+    [logger, getLogger],
+  );
 
-  const value = useMemo((): LoggerContextValue => ({
-    logger: loggerRef.current ?? createLogger(context, options),
-    getLogger,
-  }), [context, options, getLogger]);
-
+  // oxlint-disable-next-line react/refs -- value is a memoized context object, not a ref
   return createElement(LoggerContext.Provider, { value }, children);
 }
 
@@ -159,7 +164,9 @@ export function useLogLifecycle(componentName: string): void {
 
   useEffect(() => {
     logger.debug('mounted');
-    return () => { logger.debug('unmounting'); };
+    return () => {
+      logger.debug('unmounting');
+    };
   }, [logger]);
 }
 
@@ -185,7 +192,10 @@ interface LogErrorBoundaryState {
  * </LogErrorBoundary>
  * ```
  */
-export class LogErrorBoundary extends Component<LogErrorBoundaryProps, LogErrorBoundaryState> {
+export class LogErrorBoundary extends Component<
+  LogErrorBoundaryProps,
+  LogErrorBoundaryState
+> {
   private logger: Logger;
 
   constructor(props: LogErrorBoundaryProps) {
@@ -199,9 +209,13 @@ export class LogErrorBoundary extends Component<LogErrorBoundaryProps, LogErrorB
   }
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-    this.logger.error('React error boundary caught error', {
-      componentStack: errorInfo.componentStack,
-    }, error);
+    this.logger.error(
+      'React error boundary caught error',
+      {
+        componentStack: errorInfo.componentStack,
+      },
+      error,
+    );
     this.props.onError?.(error, errorInfo);
   }
 
@@ -247,20 +261,20 @@ export function withLogger<P extends WithLoggerProps>(
       const logger = useLogger(context);
       return createElement(WrappedComponent, { ...props, logger } as P);
     }
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+    // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- empty displayName/name must fall through to 'Component'
     WithLogger.displayName = `withLogger(${WrappedComponent.displayName || WrappedComponent.name || 'Component'})`;
     return WithLogger;
   };
 }
 
 export {
-    configure,
-    createLogger,
-    disableLogging,
-    enableLogging,
-    getGlobalConfig,
-    Logger,
-    setGlobalLevel
+  configure,
+  createLogger,
+  disableLogging,
+  enableLogging,
+  getGlobalConfig,
+  Logger,
+  setGlobalLevel,
 } from '../core/index.js';
 export type { GlobalLoggerConfig } from '../core/index.js';
 export type { LogEntry, LoggerOptions, LogLevel } from '../types/index.js';

@@ -4,27 +4,29 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    addGlobalTransport,
-    clearGlobalLevel,
-    clearGlobalTransports,
-    configure,
-    configureFromEnv,
-    createConfigStore,
-    createLogger,
-    disableLogging,
-    disableNamespaces,
-    enableLogging,
-    enableNamespaces,
-    getDefaultConfigStore,
-    getGlobalConfig,
-    isNamespaceEnabled,
-    onConfigChange,
-    resetGlobalConfig,
-    setGlobalLevel,
+  addGlobalTransport,
+  clearGlobalLevel,
+  clearGlobalTransports,
+  configure,
+  configureFromEnv,
+  createConfigStore,
+  createLogger,
+  disableLogging,
+  disableNamespaces,
+  enableLogging,
+  enableNamespaces,
+  getDefaultConfigStore,
+  getGlobalConfig,
+  isNamespaceEnabled,
+  onConfigChange,
+  resetGlobalConfig,
+  setGlobalLevel,
 } from '../src/core/index.js';
 import type { LogEntry } from '../src/types/index.js';
 
-const noop = (): void => { /* empty mock */ };
+const noop = (): void => {
+  /* empty mock */
+};
 
 describe('Global Configuration', () => {
   beforeEach(() => {
@@ -178,7 +180,8 @@ describe('Global Configuration', () => {
 
       // Only API should log
       expect(console.info).toHaveBeenCalledTimes(1);
-      const output = (console.info as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as string;
+      const output = (console.info as ReturnType<typeof vi.fn>).mock
+        .calls[0]?.[0] as string;
       expect(output).toContain('api:users');
     });
 
@@ -401,7 +404,11 @@ describe('Global Configuration', () => {
       configureFromEnv(mockEnv);
 
       const config = getGlobalConfig();
-      expect(config.enabledNamespaces).toEqual(['api:*', 'auth:*', 'db:queries']);
+      expect(config.enabledNamespaces).toEqual([
+        'api:*',
+        'auth:*',
+        'db:queries',
+      ]);
     });
 
     it('should configure production mode from NODE_ENV', () => {
@@ -621,7 +628,7 @@ describe('createConfigStore (ARCH-2: injectable config, no shared singleton)', (
     expect(storeB.isNamespaceEnabled('db:queries')).toBe(false);
   });
 
-  it('clears a store\'s own pattern cache on that store\'s reset (not the default store\'s)', () => {
+  it("clears a store's own pattern cache on that store's reset (not the default store's)", () => {
     const store = createConfigStore();
     store.enableNamespaces(['app:*']);
     expect(store.isNamespaceEnabled('app:main')).toBe(true);
@@ -635,7 +642,7 @@ describe('createConfigStore (ARCH-2: injectable config, no shared singleton)', (
     expect(store.isNamespaceEnabled('anything')).toBe(true);
   });
 
-  it('notifies only that store\'s own onConfigChange listeners', () => {
+  it("notifies only that store's own onConfigChange listeners", () => {
     const storeA = createConfigStore();
     const storeB = createConfigStore();
     const listenerA = vi.fn();
@@ -675,7 +682,9 @@ describe('createConfigStore (ARCH-2: injectable config, no shared singleton)', (
     store.disableNamespaces(['verbose:*']);
     expect(store.getConfig().disabledNamespaces).toEqual(['verbose:*']);
 
-    store.configureFromEnv((name) => (name === 'LOG_LEVEL' ? 'error' : undefined));
+    store.configureFromEnv((name) =>
+      name === 'LOG_LEVEL' ? 'error' : undefined,
+    );
     expect(store.getConfig().minLevel).toBe('error');
   });
 
@@ -692,7 +701,9 @@ describe('createConfigStore (ARCH-2: injectable config, no shared singleton)', (
 describe('getDefaultConfigStore (dual-package hazard fix)', () => {
   afterEach(() => {
     // Clean up the globalThis slot between tests so tests don't leak into each other.
-    delete (globalThis as Record<string, unknown>)['__NEXTRUSH_LOG_DEFAULT_CONFIG_STORE__'];
+    delete (globalThis as Record<string, unknown>)[
+      '__NEXTRUSH_LOG_DEFAULT_CONFIG_STORE__'
+    ];
   });
 
   it('returns the SAME store across repeated calls, even simulating a second module instance', () => {

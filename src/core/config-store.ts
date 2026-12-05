@@ -178,11 +178,19 @@ export function createConfigStore(): ConfigStore {
         getEnv('LOG_ENABLED') ??
         getEnv('NEXT_PUBLIC_LOG_ENABLED') ??
         getEnv('VITE_LOG_ENABLED');
-      const logNamespaces = getEnv('LOG_NAMESPACES') ?? getEnv('NEXT_PUBLIC_LOG_NAMESPACES');
+      const logNamespaces =
+        getEnv('LOG_NAMESPACES') ?? getEnv('NEXT_PUBLIC_LOG_NAMESPACES');
       const nodeEnv = getEnv('NODE_ENV');
 
       if (logLevel) {
-        const validLevels = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
+        const validLevels = [
+          'trace',
+          'debug',
+          'info',
+          'warn',
+          'error',
+          'fatal',
+        ];
         if (validLevels.includes(logLevel)) {
           config.minLevel = logLevel as LogLevel;
         }
@@ -193,7 +201,9 @@ export function createConfigStore(): ConfigStore {
       }
 
       if (logNamespaces) {
-        config.enabledNamespaces = logNamespaces.split(',').map((s) => s.trim());
+        config.enabledNamespaces = logNamespaces
+          .split(',')
+          .map((s) => s.trim());
       }
 
       if (nodeEnv === 'production') {

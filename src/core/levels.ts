@@ -51,9 +51,7 @@ export function compareLevels(a: LogLevel, b: LogLevel): number {
  * Check if a string is a valid log level
  */
 export function isValidLogLevel(value: unknown): value is LogLevel {
-  return (
-    typeof value === 'string' && value in LOG_LEVEL_PRIORITY
-  );
+  return typeof value === 'string' && value in LOG_LEVEL_PRIORITY;
 }
 
 /**

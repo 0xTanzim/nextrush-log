@@ -136,7 +136,14 @@ describe('formatPrettyTerminal', () => {
   });
 
   it('should format all log levels', () => {
-    const levels = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const;
+    const levels = [
+      'trace',
+      'debug',
+      'info',
+      'warn',
+      'error',
+      'fatal',
+    ] as const;
 
     for (const level of levels) {
       const entry = createMockEntry({ level });
@@ -383,7 +390,9 @@ describe('formatPrettyTerminal', () => {
 });
 
 describe('logBrowser', () => {
-  const noop = (): void => { /* empty mock */ };
+  const noop = (): void => {
+    /* empty mock */
+  };
 
   beforeEach(() => {
     vi.spyOn(console, 'info').mockImplementation(noop);
@@ -479,7 +488,8 @@ describe('logBrowser', () => {
     logBrowser(entry);
 
     expect(console.groupCollapsed).toHaveBeenCalledTimes(1);
-    const groupCall = (console.groupCollapsed as ReturnType<typeof vi.fn>).mock.calls[0];
+    const groupCall = (console.groupCollapsed as ReturnType<typeof vi.fn>).mock
+      .calls[0];
     expect(groupCall?.[0]).toContain('Error Details');
   });
 
@@ -547,7 +557,9 @@ describe('logBrowser', () => {
 });
 
 describe('logBrowserCompact', () => {
-  const noop = (): void => { /* empty mock */ };
+  const noop = (): void => {
+    /* empty mock */
+  };
 
   beforeEach(() => {
     vi.spyOn(console, 'info').mockImplementation(noop);
@@ -566,9 +578,8 @@ describe('logBrowserCompact', () => {
       message: 'ready',
     });
     logBrowserCompact(entry);
-    const line = (console.info as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as
-      | string
-      | undefined;
+    const line = (console.info as ReturnType<typeof vi.fn>).mock
+      .calls[0]?.[0] as string | undefined;
     expect(line).toMatch(/INFO/);
     expect(line).toMatch(/app/);
     expect(line).toMatch(/ready/);

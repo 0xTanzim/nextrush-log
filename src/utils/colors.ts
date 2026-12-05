@@ -56,16 +56,11 @@ export function getColors(enabled: boolean): typeof ANSI {
 
 /** Browser CSS color styles for DevTools (light + dark themes) */
 export const BROWSER_COLORS = {
-  trace:
-    'color: #78909c; font-weight: 600; padding: 1px 0',
-  debug:
-    'color: #26c6da; font-weight: 600; padding: 1px 0',
-  info:
-    'color: #66bb6a; font-weight: 600; padding: 1px 0',
-  warn:
-    'color: #ffa726; font-weight: 700; padding: 1px 0',
-  error:
-    'color: #ef5350; font-weight: 700; padding: 1px 0',
+  trace: 'color: #78909c; font-weight: 600; padding: 1px 0',
+  debug: 'color: #26c6da; font-weight: 600; padding: 1px 0',
+  info: 'color: #66bb6a; font-weight: 600; padding: 1px 0',
+  warn: 'color: #ffa726; font-weight: 700; padding: 1px 0',
+  error: 'color: #ef5350; font-weight: 700; padding: 1px 0',
   fatal:
     'color: #fff; background: #c62828; font-weight: 700; padding: 3px 8px; border-radius: 4px',
 } as const;

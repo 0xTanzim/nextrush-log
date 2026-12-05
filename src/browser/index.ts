@@ -31,4 +31,9 @@ export type { BrowserSetupOptions } from './setup.js';
 
 // Re-export core for convenience
 export { createLogger, Logger } from '../core/index.js';
-export type { LogEntry, LoggerOptions, LogLevel, LogTransport } from '../types/index.js';
+export type {
+  LogEntry,
+  LoggerOptions,
+  LogLevel,
+  LogTransport,
+} from '../types/index.js';

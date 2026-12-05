@@ -28,7 +28,8 @@ export function serializeMap(
       break;
     }
 
-    const keyStr = typeof key === 'string' ? key : String(safeSerialize(key, options));
+    const keyStr =
+      typeof key === 'string' ? key : String(safeSerialize(key, options));
 
     if (options.redact && shouldRedact(keyStr, options.sensitiveKeys)) {
       entries[keyStr] = REDACTED_PLACEHOLDER;

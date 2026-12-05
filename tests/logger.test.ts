@@ -5,21 +5,23 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    compareLevels,
-    createLogger,
-    isValidLogLevel,
-    LOG_LEVEL_PRIORITY,
-    LOG_LEVELS,
-    Logger,
-    logger,
-    parseLogLevel,
-    scopedLogger,
-    shouldLog,
-    stricterMinLevel,
+  compareLevels,
+  createLogger,
+  isValidLogLevel,
+  LOG_LEVEL_PRIORITY,
+  LOG_LEVELS,
+  Logger,
+  logger,
+  parseLogLevel,
+  scopedLogger,
+  shouldLog,
+  stricterMinLevel,
 } from '../src/core/index.js';
 import type { LogEntry, LogTransport } from '../src/types/index.js';
 
-const noop = (): void => { /* empty mock */ };
+const noop = (): void => {
+  /* empty mock */
+};
 
 describe('Logger', () => {
   let consoleSpy: ReturnType<typeof vi.spyOn>;
@@ -263,7 +265,9 @@ describe('Logger', () => {
       });
 
       // Should not throw
-      expect(() => { log.info('Test'); }).not.toThrow();
+      expect(() => {
+        log.info('Test');
+      }).not.toThrow();
     });
 
     it('should handle async transport errors', () => {
@@ -276,7 +280,9 @@ describe('Logger', () => {
       });
 
       // Should not throw
-      expect(() => { log.info('Test'); }).not.toThrow();
+      expect(() => {
+        log.info('Test');
+      }).not.toThrow();
     });
   });
 
@@ -496,7 +502,8 @@ describe('Logger — ARCH-1/SAFE-4/SAFE-5 (decomposition, crash-safety, no liste
     log.info('msg', poisoned);
 
     // Either the normal path succeeded (info called) or the fail-safe fired (error called).
-    const succeeded = consoleSpy.mock.calls.length > 0 || errorSpy.mock.calls.length > 0;
+    const succeeded =
+      consoleSpy.mock.calls.length > 0 || errorSpy.mock.calls.length > 0;
     expect(succeeded).toBe(true);
   });
 
@@ -505,7 +512,9 @@ describe('Logger — ARCH-1/SAFE-4/SAFE-5 (decomposition, crash-safety, no liste
     // module-level onConfigChange listener Set and only dispose() removed it.
     // The new design must not need dispose() at all for correctness.
     const base = createLogger('leak-test');
-    const children = Array.from({ length: 50 }, (_, i) => base.withCorrelationId(`req-${i}`));
+    const children = Array.from({ length: 50 }, (_, i) =>
+      base.withCorrelationId(`req-${i}`),
+    );
 
     // No dispose() calls here on purpose. This must not throw and each child
     // must still read live global config correctly (proven via level check).
@@ -520,7 +529,10 @@ describe('Logger — ARCH-1/SAFE-4/SAFE-5 (decomposition, crash-safety, no liste
     // The dead `timestamps` option (assigned but never read) has been removed.
     // A logger created with timestamps:false must behave identically to one
     // without it — proving there is no dead, misleading config surface left.
-    const withFlag = createLogger('ts-a', { timestamps: false } as Record<string, unknown>);
+    const withFlag = createLogger('ts-a', { timestamps: false } as Record<
+      string,
+      unknown
+    >);
     const withoutFlag = createLogger('ts-b');
 
     withFlag.info('hello');

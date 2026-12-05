@@ -9,7 +9,12 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createMockLogger, createRecordingTransport, expectLogged, expectNoErrors } from '../src/testing/index.js';
+import {
+  createMockLogger,
+  createRecordingTransport,
+  expectLogged,
+  expectNoErrors,
+} from '../src/testing/index.js';
 
 describe('createMockLogger', () => {
   it('records a simple message', () => {
@@ -81,25 +86,35 @@ describe('createMockLogger', () => {
     mock.info('user created', { id: 1 });
 
     expect(mock.wasLogged('info', 'user created')).toBe(true);
-    expect(() => { mock.assertLogged('info', 'user created'); }).not.toThrow();
-    expect(() => { expectLogged(mock, 'info', /user created/); }).not.toThrow();
+    expect(() => {
+      mock.assertLogged('info', 'user created');
+    }).not.toThrow();
+    expect(() => {
+      expectLogged(mock, 'info', /user created/);
+    }).not.toThrow();
   });
 
   it('assertLogged throws a descriptive error when the message was not logged', () => {
     const mock = createMockLogger();
     mock.info('something else');
 
-    expect(() => { mock.assertLogged('info', 'expected message'); }).toThrow(/expected message/);
+    expect(() => {
+      mock.assertLogged('info', 'expected message');
+    }).toThrow(/expected message/);
   });
 
   it('expectNoErrors passes when nothing was logged at error/fatal and throws otherwise', () => {
     const clean = createMockLogger();
     clean.info('all good');
-    expect(() => { expectNoErrors(clean); }).not.toThrow();
+    expect(() => {
+      expectNoErrors(clean);
+    }).not.toThrow();
 
     const dirty = createMockLogger();
     dirty.error('bad thing', new Error('bad'));
-    expect(() => { expectNoErrors(dirty); }).toThrow();
+    expect(() => {
+      expectNoErrors(dirty);
+    }).toThrow();
   });
 });
 

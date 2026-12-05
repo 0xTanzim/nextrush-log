@@ -30,9 +30,14 @@ export interface ErrorCaptureOptions {
  * cleanup();
  * ```
  */
-export function setupErrorCapture(logger: Logger, options: ErrorCaptureOptions = {}): () => void {
+export function setupErrorCapture(
+  logger: Logger,
+  options: ErrorCaptureOptions = {},
+): () => void {
   if (!isBrowser()) {
-    return () => { /* noop on server */ };
+    return () => {
+      /* noop on server */
+    };
   }
 
   const { captureErrors = true, captureRejections = true, onError } = options;
@@ -40,7 +45,10 @@ export function setupErrorCapture(logger: Logger, options: ErrorCaptureOptions =
 
   if (captureErrors) {
     const errorHandler = (event: ErrorEvent): void => {
-      const error = event.error instanceof Error ? event.error : new Error(event.message || 'Unknown error');
+      const error =
+        event.error instanceof Error
+          ? event.error
+          : new Error(event.message || 'Unknown error');
 
       const context: Record<string, unknown> = {
         filename: event.filename,
@@ -54,13 +62,18 @@ export function setupErrorCapture(logger: Logger, options: ErrorCaptureOptions =
     };
 
     window.addEventListener('error', errorHandler);
-    handlers.push(() => { window.removeEventListener('error', errorHandler); });
+    handlers.push(() => {
+      window.removeEventListener('error', errorHandler);
+    });
   }
 
   if (captureRejections) {
     const rejectionHandler = (event: PromiseRejectionEvent): void => {
       const reason: unknown = event.reason;
-      const error = reason instanceof Error ? reason : new Error(String(reason ?? 'Unhandled rejection'));
+      const error =
+        reason instanceof Error
+          ? reason
+          : new Error(String(reason ?? 'Unhandled rejection'));
 
       const context: Record<string, unknown> = { type: 'unhandled_rejection' };
 
@@ -69,7 +82,9 @@ export function setupErrorCapture(logger: Logger, options: ErrorCaptureOptions =
     };
 
     window.addEventListener('unhandledrejection', rejectionHandler);
-    handlers.push(() => { window.removeEventListener('unhandledrejection', rejectionHandler); });
+    handlers.push(() => {
+      window.removeEventListener('unhandledrejection', rejectionHandler);
+    });
   }
 
   return () => {

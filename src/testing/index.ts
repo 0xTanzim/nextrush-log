@@ -15,7 +15,13 @@
  * ```
  */
 
-import type { ILogger, LogContext, LogLevel, LogTransport, Timer } from '../types/index.js';
+import type {
+  ILogger,
+  LogContext,
+  LogLevel,
+  LogTransport,
+  Timer,
+} from '../types/index.js';
 import { parseLogArgs } from '../core/parse-log-args.js';
 
 /** Recorded log call */
@@ -184,7 +190,7 @@ export function createMockLogger(context = 'mock'): MockLogger {
     },
 
     wasLogged(level: LogLevel, message: string | RegExp) {
-      return calls[level].some(call => {
+      return calls[level].some((call) => {
         if (typeof message === 'string') {
           return call.message.includes(message);
         }
@@ -194,10 +200,11 @@ export function createMockLogger(context = 'mock'): MockLogger {
 
     assertLogged(level: LogLevel, message: string | RegExp) {
       if (!this.wasLogged(level, message)) {
-        const pattern = message instanceof RegExp ? message.toString() : `"${message}"`;
+        const pattern =
+          message instanceof RegExp ? message.toString() : `"${message}"`;
         throw new Error(
           `Expected ${level} log matching ${pattern}, but it was not logged.\n` +
-          `Actual ${level} logs: ${JSON.stringify(calls[level].map(c => c.message))}`
+            `Actual ${level} logs: ${JSON.stringify(calls[level].map((c) => c.message))}`,
         );
       }
     },
@@ -240,7 +247,7 @@ export function expectNoErrors(logger: MockLogger): void {
     const errors = [...logger.calls.error, ...logger.calls.fatal];
     throw new Error(
       `Expected no error logs, but found ${errors.length}:\n` +
-      errors.map(e => `  - ${e.level}: ${e.message}`).join('\n')
+        errors.map((e) => `  - ${e.level}: ${e.message}`).join('\n'),
     );
   }
 }

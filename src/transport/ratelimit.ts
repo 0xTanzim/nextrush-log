@@ -137,10 +137,13 @@ export function createRateLimitedTransport(
 }
 
 /** Per-namespace rate limit configuration */
-export type NamespaceRateLimits = Record<string, {
+export type NamespaceRateLimits = Record<
+  string,
+  {
     maxLogsPerSecond: number;
     burstAllowance?: number;
-  }>;
+  }
+>;
 
 /**
  * Create a transport with per-namespace rate limiting
@@ -158,10 +161,15 @@ export function createNamespaceRateLimitedTransport(
   innerTransport: LogTransport,
   limits: NamespaceRateLimits,
 ): LogTransport {
-  const limiters = new Map<string, ReturnType<typeof createRateLimitedTransport>>();
+  const limiters = new Map<
+    string,
+    ReturnType<typeof createRateLimitedTransport>
+  >();
   const namespaceMatcher = createNamespaceMatcher();
 
-  function getLimiter(context: string): ReturnType<typeof createRateLimitedTransport> | null {
+  function getLimiter(
+    context: string,
+  ): ReturnType<typeof createRateLimitedTransport> | null {
     // Check cache
     const cached = limiters.get(context);
     if (cached) return cached;

@@ -10,14 +10,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    createBeaconTransport,
-    createLogger,
-    isBrowser,
-    isOnline,
-    isServer,
-    setupBrowserLogging,
-    setupErrorCapture,
-    setupFlushOnUnload,
+  createBeaconTransport,
+  createLogger,
+  isBrowser,
+  isOnline,
+  isServer,
+  setupBrowserLogging,
+  setupErrorCapture,
+  setupFlushOnUnload,
 } from '../src/browser/index.js';
 
 describe('browser/index.ts — environment detection (real Node test env)', () => {
@@ -37,7 +37,9 @@ describe('browser/index.ts — server-side no-ops (no window/document present)',
     const cleanup = setupErrorCapture(log);
 
     expect(typeof cleanup).toBe('function');
-    expect(() => { cleanup(); }).not.toThrow();
+    expect(() => {
+      cleanup();
+    }).not.toThrow();
   });
 
   it('setupFlushOnUnload returns a no-op cleanup function and does not throw', () => {
@@ -45,7 +47,9 @@ describe('browser/index.ts — server-side no-ops (no window/document present)',
     const cleanup = setupFlushOnUnload(log);
 
     expect(typeof cleanup).toBe('function');
-    expect(() => { cleanup(); }).not.toThrow();
+    expect(() => {
+      cleanup();
+    }).not.toThrow();
   });
 
   it('createBeaconTransport never sends when not in a browser, and flush() is a safe no-op', () => {
@@ -77,15 +81,24 @@ describe('browser/index.ts — server-side no-ops (no window/document present)',
 describe('browser/index.ts — browser-active paths (stubbed window/document/navigator)', () => {
   const listeners = new Map<string, ((event: unknown) => void)[]>();
 
-  function addEventListener(type: string, handler: (event: unknown) => void): void {
+  function addEventListener(
+    type: string,
+    handler: (event: unknown) => void,
+  ): void {
     const existing = listeners.get(type) ?? [];
     existing.push(handler);
     listeners.set(type, existing);
   }
 
-  function removeEventListener(type: string, handler: (event: unknown) => void): void {
+  function removeEventListener(
+    type: string,
+    handler: (event: unknown) => void,
+  ): void {
     const existing = listeners.get(type) ?? [];
-    listeners.set(type, existing.filter((h) => h !== handler));
+    listeners.set(
+      type,
+      existing.filter((h) => h !== handler),
+    );
   }
 
   function dispatch(type: string, event: unknown): void {
@@ -100,7 +113,11 @@ describe('browser/index.ts — browser-active paths (stubbed window/document/nav
     listeners.clear();
     sendBeaconMock = vi.fn(() => true);
     vi.stubGlobal('window', { addEventListener, removeEventListener });
-    vi.stubGlobal('document', { addEventListener, removeEventListener, visibilityState: 'visible' });
+    vi.stubGlobal('document', {
+      addEventListener,
+      removeEventListener,
+      visibilityState: 'visible',
+    });
     vi.stubGlobal('navigator', { onLine: true, sendBeacon: sendBeaconMock });
   });
 
@@ -133,10 +150,18 @@ describe('browser/index.ts — browser-active paths (stubbed window/document/nav
     const onError = vi.fn();
     setupErrorCapture(log, { onError });
 
-    dispatch('error', { message: 'boom', filename: 'app.js', lineno: 1, colno: 1 });
+    dispatch('error', {
+      message: 'boom',
+      filename: 'app.js',
+      lineno: 1,
+      colno: 1,
+    });
 
     expect(errorSpy).toHaveBeenCalled();
-    expect(onError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ type: 'uncaught_error' }));
+    expect(onError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ type: 'uncaught_error' }),
+    );
   });
 
   it('setupErrorCapture logs and invokes onError for an unhandled promise rejection', () => {
@@ -148,7 +173,10 @@ describe('browser/index.ts — browser-active paths (stubbed window/document/nav
     dispatch('unhandledrejection', { reason: new Error('rejected') });
 
     expect(errorSpy).toHaveBeenCalled();
-    expect(onError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ type: 'unhandled_rejection' }));
+    expect(onError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ type: 'unhandled_rejection' }),
+    );
   });
 
   it('createBeaconTransport batches entries and sends via navigator.sendBeacon at batchSize', () => {
@@ -169,7 +197,9 @@ describe('browser/index.ts — browser-active paths (stubbed window/document/nav
   });
 
   it('createBeaconTransport.flush() sends any remaining pending entries immediately', () => {
-    const { transport, flush } = createBeaconTransport('/api/logs', { batchSize: 10 });
+    const { transport, flush } = createBeaconTransport('/api/logs', {
+      batchSize: 10,
+    });
 
     transport({
       timestamp: new Date().toISOString(),
@@ -208,7 +238,10 @@ describe('browser/index.ts — browser-active paths (stubbed window/document/nav
   });
 
   it('setupBrowserLogging wires a beacon transport when an endpoint is provided', () => {
-    const { logger, cleanup } = setupBrowserLogging({ context: 'endpoint-app', endpoint: '/api/logs' });
+    const { logger, cleanup } = setupBrowserLogging({
+      context: 'endpoint-app',
+      endpoint: '/api/logs',
+    });
 
     const addTransportSpy = vi.spyOn(logger, 'addTransport');
     // addTransport was already called during setup; re-verify wiring indirectly

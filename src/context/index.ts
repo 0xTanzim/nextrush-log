@@ -19,13 +19,13 @@
  */
 
 import {
-    forceAsyncLocalStorageUnavailableForTesting,
-    getAsyncLocalStorage,
+  forceAsyncLocalStorageUnavailableForTesting,
+  getAsyncLocalStorage,
 } from './async-local-storage.js';
 import {
-    getFallbackContext,
-    resetFallbackContextForTesting,
-    runWithFallbackContext,
+  getFallbackContext,
+  resetFallbackContextForTesting,
+  runWithFallbackContext,
 } from './fallback-stack.js';
 import { type AsyncLogContext, mergeContext } from './types.js';
 import type { LogContext } from '../types/index.js';

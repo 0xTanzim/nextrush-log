@@ -6,7 +6,10 @@
 import { createLogger, type Logger } from '../core/index.js';
 import { isProductionBuild } from '../runtime/index.js';
 import { createBeaconTransport } from './beacon-transport.js';
-import { type ErrorCaptureOptions, setupErrorCapture } from './error-capture.js';
+import {
+  type ErrorCaptureOptions,
+  setupErrorCapture,
+} from './error-capture.js';
 import { isBrowser } from './environment.js';
 import { setupFlushOnUnload } from './lifecycle.js';
 
@@ -52,7 +55,10 @@ export function setupBrowserLogging(options: BrowserSetupOptions = {}): {
   const cleanups: (() => void)[] = [];
 
   if (captureErrors || captureRejections) {
-    const errorOptions: ErrorCaptureOptions = { captureErrors, captureRejections };
+    const errorOptions: ErrorCaptureOptions = {
+      captureErrors,
+      captureRejections,
+    };
     if (onError) {
       errorOptions.onError = onError;
     }
@@ -65,7 +71,9 @@ export function setupBrowserLogging(options: BrowserSetupOptions = {}): {
 
     if (flushOnUnload && isBrowser()) {
       window.addEventListener('pagehide', flush);
-      cleanups.push(() => { window.removeEventListener('pagehide', flush); });
+      cleanups.push(() => {
+        window.removeEventListener('pagehide', flush);
+      });
     }
   }
 

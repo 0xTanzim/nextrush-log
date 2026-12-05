@@ -19,7 +19,9 @@ import { isBrowser } from './environment.js';
  */
 export function setupFlushOnUnload(logger: Logger): () => void {
   if (!isBrowser()) {
-    return () => { /* noop */ };
+    return () => {
+      /* noop */
+    };
   }
 
   const flushHandler = (): void => {

@@ -4,13 +4,13 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-    __forceAsyncContextFallbackForTesting,
-    __resetAsyncContextFallbackForTesting,
-    getAsyncContext,
-    getContextCorrelationId,
-    getContextMetadata,
-    isAsyncContextAvailable,
-    runWithContext,
+  __forceAsyncContextFallbackForTesting,
+  __resetAsyncContextFallbackForTesting,
+  getAsyncContext,
+  getContextCorrelationId,
+  getContextMetadata,
+  isAsyncContextAvailable,
+  runWithContext,
 } from '../src/context/index.js';
 
 describe('runWithContext (AsyncLocalStorage path)', () => {
@@ -52,14 +52,14 @@ describe('runWithContext (AsyncLocalStorage path)', () => {
     });
   });
 
-  it('does not leak context to code after the callback\'s promise settles', async () => {
+  it("does not leak context to code after the callback's promise settles", async () => {
     await runWithContext({ correlationId: 'temp' }, async () => {
       await Promise.resolve();
     });
     expect(getContextCorrelationId()).toBeUndefined();
   });
 
-  it('does not let two interleaved (microtask-ordered) async calls see each other\'s correlationId', async () => {
+  it("does not let two interleaved (microtask-ordered) async calls see each other's correlationId", async () => {
     const seenByA: (string | undefined)[] = [];
     const seenByB: (string | undefined)[] = [];
 
@@ -141,7 +141,7 @@ describe('runWithContext (fallback path — AsyncLocalStorage unavailable)', () 
     expect(getContextCorrelationId()).toBeUndefined();
   });
 
-  it('never returns another call\'s correlationId when two async calls are genuinely concurrent (not time-nested)', async () => {
+  it("never returns another call's correlationId when two async calls are genuinely concurrent (not time-nested)", async () => {
     __forceAsyncContextFallbackForTesting(true);
 
     const seenByA: (string | undefined)[] = [];
@@ -190,7 +190,7 @@ describe('runWithContext (fallback path — AsyncLocalStorage unavailable)', () 
     expect(getContextCorrelationId()).toBeUndefined();
   });
 
-  it('does not overwrite an outer call\'s context via a nested call that starts and finishes during an outer await', async () => {
+  it("does not overwrite an outer call's context via a nested call that starts and finishes during an outer await", async () => {
     __forceAsyncContextFallbackForTesting(true);
 
     const seenByOuter: (string | undefined)[] = [];

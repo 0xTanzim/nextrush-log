@@ -84,7 +84,9 @@ describe('main barrel — minimized public API surface (API-1..4)', () => {
   it('no longer exports the double-logging createConsoleTransport or overlapping transport variants', () => {
     expect(mainBarrel).not.toHaveProperty('createConsoleTransport');
     expect(mainBarrel).not.toHaveProperty('createPredicateTransport');
-    expect(mainBarrel).not.toHaveProperty('createNamespaceRateLimitedTransport');
+    expect(mainBarrel).not.toHaveProperty(
+      'createNamespaceRateLimitedTransport',
+    );
   });
 
   it('no longer exports the redundant single-field config mutators (configure() covers them)', () => {

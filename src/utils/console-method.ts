@@ -21,7 +21,9 @@ import type { LogLevel } from '../types/index.js';
  * when a runtime's default console filter hides `debug`. `error` and `fatal`
  * both map to `console.error`.
  */
-export function getConsoleMethod(level: LogLevel): (...args: unknown[]) => void {
+export function getConsoleMethod(
+  level: LogLevel,
+): (...args: unknown[]) => void {
   switch (level) {
     case 'trace':
       return console.log.bind(console);

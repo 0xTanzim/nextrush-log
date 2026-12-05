@@ -67,7 +67,9 @@ const defaultStore = getDefaultConfigStore();
  * configure({ enabledNamespaces: ['api:*', 'auth:*'] });
  * ```
  */
-export function configure(options: Parameters<typeof defaultStore.configure>[0]): void {
+export function configure(
+  options: Parameters<typeof defaultStore.configure>[0],
+): void {
   defaultStore.configure(options);
 }
 
@@ -181,6 +183,8 @@ export function onConfigChange(listener: () => void): () => void {
  * Auto-configure from environment.
  * Reads `LOG_*` (and `NEXT_PUBLIC_*` / `VITE_*` aliases) plus `NODE_ENV`.
  */
-export function configureFromEnv(getEnv: (name: string) => string | undefined): void {
+export function configureFromEnv(
+  getEnv: (name: string) => string | undefined,
+): void {
   defaultStore.configureFromEnv(getEnv);
 }

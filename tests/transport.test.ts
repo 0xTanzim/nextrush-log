@@ -5,10 +5,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    createBatchTransport,
-    createConsoleTransport,
-    createFilteredTransport,
-    createPredicateTransport,
+  createBatchTransport,
+  createConsoleTransport,
+  createFilteredTransport,
+  createPredicateTransport,
 } from '../src/transport/index.js';
 import type { LogEntry } from '../src/types/index.js';
 import { getConsoleMethod } from '../src/utils/console-method.js';
@@ -142,10 +142,7 @@ describe('createBatchTransport', () => {
     vi.useRealTimers();
     await flush();
 
-    expect(onError).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.any(Array),
-    );
+    expect(onError).toHaveBeenCalledWith(expect.any(Error), expect.any(Array));
     destroy();
     vi.useFakeTimers();
   });
@@ -246,9 +243,8 @@ describe('createFilteredTransport', () => {
 describe('createPredicateTransport', () => {
   it('should filter by custom predicate', () => {
     const innerTransport = vi.fn();
-    const filtered = createPredicateTransport(
-      innerTransport,
-      (entry) => entry.context.startsWith('api:'),
+    const filtered = createPredicateTransport(innerTransport, (entry) =>
+      entry.context.startsWith('api:'),
     );
 
     filtered(createMockEntry({ context: 'api:users' }));
@@ -280,7 +276,9 @@ describe('createPredicateTransport', () => {
 });
 
 describe('createConsoleTransport', () => {
-  const noop = (): void => { /* empty mock */ };
+  const noop = (): void => {
+    /* empty mock */
+  };
 
   beforeEach(() => {
     vi.spyOn(console, 'info').mockImplementation(noop);

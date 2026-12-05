@@ -39,7 +39,10 @@ export function createNamespaceMatcher(): NamespaceMatcher {
       if (pattern === namespace) return true;
 
       // Validate pattern complexity to prevent ReDoS
-      if (pattern.length > MAX_PATTERN_LENGTH || pattern.split('*').length > MAX_WILDCARDS) {
+      if (
+        pattern.length > MAX_PATTERN_LENGTH ||
+        pattern.split('*').length > MAX_WILDCARDS
+      ) {
         return false;
       }
 

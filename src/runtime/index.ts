@@ -77,9 +77,7 @@ function detectEdge(): boolean {
 }
 
 function detectNode(): boolean {
-  return (
-    typeof g.process !== 'undefined' && Boolean(g.process.versions?.node)
-  );
+  return typeof g.process !== 'undefined' && Boolean(g.process.versions?.node);
 }
 
 function detectColorSupport(runtime: RuntimeEnvironment): boolean {
@@ -194,9 +192,13 @@ export function getEnvVar(name: string): string | undefined {
 
     // Vite / modern bundlers using import.meta.env
     // Note: This is evaluated at build time by bundlers
-     
-    if (typeof import.meta !== 'undefined' && (import.meta as ImportMeta & { env?: Record<string, string> }).env) {
-      const env = (import.meta as ImportMeta & { env: Record<string, string> }).env;
+
+    if (
+      typeof import.meta !== 'undefined' &&
+      (import.meta as ImportMeta & { env?: Record<string, string> }).env
+    ) {
+      const env = (import.meta as ImportMeta & { env: Record<string, string> })
+        .env;
       // Vite prefixes with VITE_ by default
       const value = env[name] ?? env[`VITE_${name}`];
       if (value !== undefined) return value;

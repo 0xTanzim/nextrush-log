@@ -6,7 +6,7 @@
  * unconditionally and every ESM-Node process silently fell back to the (unsafe)
  * global-context path even though `node:async_hooks` was genuinely available.
  * `createRequire` resolves and loads the builtin synchronously in both real ESM and
- * tsup's CJS build output (where `import.meta.url` is shimmed), and still
+ * tsdown's CJS build output (where `import.meta.url` is shimmed), and still
  * throws/fails on runtimes that have neither (browsers, some edge runtimes) —
  * which is the correct signal for the caller to fall back.
  */
@@ -32,8 +32,9 @@ let alsLoadAttempted = false;
 let forcedFallbackForTesting = false;
 
 function createNodeRequire(): NodeJS.Require {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { createRequire } = require('node:module') as typeof import('node:module');
+  // oxlint-disable-next-line typescript/no-require-imports -- require() loads the Node builtin synchronously at module scope
+  const { createRequire } =
+    require('node:module') as typeof import('node:module');
   return createRequire(import.meta.url);
 }
 
@@ -63,6 +64,8 @@ export function getAsyncLocalStorage(): AsyncLocalStorageType<AsyncLogContext> |
 }
 
 /** Test-only seam — see `forcedFallbackForTesting` above. */
-export function forceAsyncLocalStorageUnavailableForTesting(force: boolean): void {
+export function forceAsyncLocalStorageUnavailableForTesting(
+  force: boolean,
+): void {
   forcedFallbackForTesting = force;
 }

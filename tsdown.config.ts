@@ -1,4 +1,4 @@
-import { defineConfig } from 'tsup';
+import { defineConfig } from 'tsdown';
 
 export default defineConfig({
   entry: {
@@ -13,9 +13,10 @@ export default defineConfig({
   clean: true,
   treeshake: true,
   minify: true,
-  splitting: true,
   target: 'es2022',
   outDir: 'dist',
-  skipNodeModulesBundle: true,
-  external: ['react'],
+  fixedExtension: false,
+  deps: {
+    neverBundle: ['react'],
+  },
 });
