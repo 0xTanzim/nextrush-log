@@ -208,7 +208,10 @@ export function compileRedactionMatcher(
 }
 
 const DEFAULT_MATCHER = compileRedactionMatcher(DEFAULT_SENSITIVE_KEYS);
-const MATCHER_CACHE = new WeakMap<readonly string[], CompiledRedactionMatcher>();
+const MATCHER_CACHE = new WeakMap<
+  readonly string[],
+  CompiledRedactionMatcher
+>();
 MATCHER_CACHE.set(DEFAULT_SENSITIVE_KEYS, DEFAULT_MATCHER);
 
 export function getRedactionMatcher(
@@ -261,7 +264,11 @@ export function matchesCompiledRedaction(
       }
     }
 
-    if (!matched && matcher.maxPhraseLen >= 2 && keyTokens.length >= matcher.minPhraseLen) {
+    if (
+      !matched &&
+      matcher.maxPhraseLen >= 2 &&
+      keyTokens.length >= matcher.minPhraseLen
+    ) {
       const maxLen = Math.min(keyTokens.length, matcher.maxPhraseLen);
       outer: for (let len = matcher.minPhraseLen; len <= maxLen; len++) {
         for (let start = 0; start <= keyTokens.length - len; start++) {

@@ -47,7 +47,9 @@ function loadAsyncLocalStorage(): AsyncLocalStorageType<AsyncLogContext> | null 
     ).process;
     if (typeof proc?.getBuiltinModule === 'function') {
       const asyncHooks = proc.getBuiltinModule('node:async_hooks') as
-        | { AsyncLocalStorage: new () => AsyncLocalStorageType<AsyncLogContext> }
+        | {
+            AsyncLocalStorage: new () => AsyncLocalStorageType<AsyncLogContext>;
+          }
         | undefined;
       if (asyncHooks?.AsyncLocalStorage) {
         return new asyncHooks.AsyncLocalStorage();

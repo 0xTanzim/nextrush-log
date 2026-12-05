@@ -53,7 +53,8 @@ export function runWithContext<T>(
 
   if (als) {
     const prev = als.getStore();
-    const mergedContext = prev === undefined ? context : mergeContext(prev, context);
+    const mergedContext =
+      prev === undefined ? context : mergeContext(prev, context);
     return als.run(mergedContext, callback);
   }
 

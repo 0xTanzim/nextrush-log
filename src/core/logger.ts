@@ -112,7 +112,10 @@ export class Logger implements ILogger {
     this.sharedSerializationOptions = undefined;
   }
 
-  private checkShouldLog(level: LogLevel, g: Readonly<GlobalLoggerConfig>): boolean {
+  private checkShouldLog(
+    level: LogLevel,
+    g: Readonly<GlobalLoggerConfig>,
+  ): boolean {
     if (!g.enabled) return false;
     if (
       g.disabledNamespaces.length > 0 ||
@@ -224,7 +227,12 @@ export class Logger implements ILogger {
         this.options.correlationId ?? asyncContext?.correlationId;
 
       const argCount = args.length;
-      if (argCount === 1 && typeof args[0] === 'string' && !this.hasOptionsMetadata && !hasAsyncMeta) {
+      if (
+        argCount === 1 &&
+        typeof args[0] === 'string' &&
+        !this.hasOptionsMetadata &&
+        !hasAsyncMeta
+      ) {
         const entry = this.buildEntry(level, args[0] || 'Empty log');
         if (correlationId) {
           entry.correlationId = correlationId;
@@ -233,7 +241,12 @@ export class Logger implements ILogger {
         return;
       }
 
-      if (argCount === 2 && typeof args[0] === 'string' && !this.hasOptionsMetadata && !hasAsyncMeta) {
+      if (
+        argCount === 2 &&
+        typeof args[0] === 'string' &&
+        !this.hasOptionsMetadata &&
+        !hasAsyncMeta
+      ) {
         const arg1 = args[1];
         if (
           arg1 !== null &&
@@ -268,7 +281,12 @@ export class Logger implements ILogger {
         entry.correlationId = correlationId;
       }
 
-      if (hasData || this.hasOptionsMetadata || hasAsyncMeta || error !== undefined) {
+      if (
+        hasData ||
+        this.hasOptionsMetadata ||
+        hasAsyncMeta ||
+        error !== undefined
+      ) {
         const { opts, isShared } = this.acquireSerializationOptions();
         try {
           if (hasData || this.hasOptionsMetadata || hasAsyncMeta) {
@@ -279,7 +297,9 @@ export class Logger implements ILogger {
                   ? asyncMeta
                   : {
                       ...asyncMeta,
-                      ...(this.hasOptionsMetadata ? this.options.metadata : undefined),
+                      ...(this.hasOptionsMetadata
+                        ? this.options.metadata
+                        : undefined),
                       ...(hasData ? data : undefined),
                     };
             entry.data = safeSerialize(sourceData, opts) as LogContext;
@@ -392,10 +412,7 @@ export class Logger implements ILogger {
    * // Logs will have context "MyService:database"
    * ```
    */
-  child(
-    additionalContext: string,
-    options?: Partial<LoggerOptions>,
-  ): Logger {
+  child(additionalContext: string, options?: Partial<LoggerOptions>): Logger {
     const newContext = additionalContext
       ? `${this.context}:${sanitizeContext(additionalContext)}`
       : this.context;
