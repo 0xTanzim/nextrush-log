@@ -32,8 +32,12 @@ import type {
   SerializationOptions,
   Timer,
 } from '../types/index.js';
-import { getTime, now } from '../utils/time.js';
-import { getGlobalConfig, isNamespaceEnabled } from './config.js';
+import { formatEpochMsIso, getTime } from '../utils/time.js';
+import {
+  getGlobalConfig,
+  type GlobalLoggerConfig,
+  isNamespaceEnabled,
+} from './config.js';
 import { shouldLog as shouldLogLevel, stricterMinLevel } from './levels.js';
 import { parseLogArgs } from './parse-log-args.js';
 import { deriveChildOptions, resolveLoggerOptions } from './resolve-options.js';
@@ -64,6 +68,8 @@ export class Logger implements ILogger {
   private readonly sensitiveKeys: string[];
   private readonly redactionMatcher: CompiledRedactionMatcher;
   private readonly hasOptionsMetadata: boolean;
+  private sharedSerializationOptions: SerializationOptions | undefined;
+  private serializingInUse = false;
   /**
    * Per-instance level from constructor or `setLevel` only (undefined = use global defaults + env floor).
    * Not the same as resolved `this.options.minLevel` when that was only from global defaults.
@@ -83,6 +89,7 @@ export class Logger implements ILogger {
       this.sensitiveKeys = derived.sensitiveKeys;
       this.redactionMatcher = derived.redactionMatcher;
       this.hasOptionsMetadata = derived.hasOptionsMetadata;
+      this.sharedSerializationOptions = undefined;
       this.explicitUserMin = derived.explicitUserMin;
       this.envBaselineMin = derived.envBaselineMin;
       return;
@@ -102,30 +109,20 @@ export class Logger implements ILogger {
     this.sensitiveKeys = mergeSensitiveKeys(this.options.sensitiveKeys);
     this.redactionMatcher = getRedactionMatcher(this.sensitiveKeys);
     this.hasOptionsMetadata = Object.keys(this.options.metadata).length > 0;
+    this.sharedSerializationOptions = undefined;
   }
 
-  /** Effective minimum level: singleton `configure` + per-logger + env baseline */
-  private getEffectiveMinLevel(): LogLevel {
-    const g = getGlobalConfig();
+  private checkShouldLog(level: LogLevel, g: Readonly<GlobalLoggerConfig>): boolean {
+    if (!g.enabled) return false;
+    if (!isNamespaceEnabled(this.context)) return false;
+
     const floor =
       this.explicitUserMin ?? g.defaults.minLevel ?? this.envBaselineMin;
-    if (g.minLevel === undefined) {
-      return floor;
-    }
-    return stricterMinLevel(g.minLevel, floor);
-  }
+    const effectiveMin =
+      g.minLevel === undefined ? floor : stricterMinLevel(g.minLevel, floor);
 
-  /**
-   * Check if a log level should be output.
-   * Respects global configuration for enable/disable and namespace filtering.
-   */
-  private shouldLog(level: LogLevel): boolean {
-    const globalConfig = getGlobalConfig();
-
-    if (!globalConfig.enabled) return false;
-    if (!isNamespaceEnabled(this.context)) return false;
-    if (!shouldLogLevel(level, this.getEffectiveMinLevel())) return false;
-    if (globalConfig.silent) return false;
+    if (!shouldLogLevel(level, effectiveMin)) return false;
+    if (g.silent) return false;
 
     if (level === 'trace' || level === 'debug') {
       const isDev = this.options.env !== 'production';
@@ -137,6 +134,10 @@ export class Logger implements ILogger {
     return true;
   }
 
+  private shouldLog(level: LogLevel): boolean {
+    return this.checkShouldLog(level, getGlobalConfig());
+  }
+
   private getSerializationOptions(): SerializationOptions {
     return createSerializationOptions({
       maxDepth: this.options.maxDepth,
@@ -144,27 +145,55 @@ export class Logger implements ILogger {
       maxArrayLength: this.options.maxArrayLength,
       sensitiveKeys: this.sensitiveKeys,
       redact: this.options.redact,
+      matcher: this.redactionMatcher,
     });
   }
 
+  private acquireSerializationOptions(): {
+    opts: SerializationOptions;
+    isShared: boolean;
+  } {
+    if (!this.serializingInUse) {
+      this.serializingInUse = true;
+      let shared = this.sharedSerializationOptions;
+      if (shared === undefined) {
+        shared = this.getSerializationOptions();
+        this.sharedSerializationOptions = shared;
+      } else {
+        shared.depth = 0;
+      }
+      return { opts: shared, isShared: true };
+    }
+    return { opts: this.getSerializationOptions(), isShared: false };
+  }
+
   private buildEntry(level: LogLevel, message: string): LogEntry {
-    const entry: LogEntry = {
-      timestamp: now(),
+    const timestamp = formatEpochMsIso(Date.now());
+    const runtime = getRuntime().environment;
+    const pid = getProcessId();
+    if (pid !== undefined) {
+      return {
+        timestamp,
+        level,
+        context: this.context,
+        message,
+        runtime,
+        pid,
+      };
+    }
+    return {
+      timestamp,
       level,
       context: this.context,
       message,
-      runtime: getRuntime().environment,
+      runtime,
     };
-
-    const pid = getProcessId();
-    if (pid !== undefined) {
-      entry.pid = pid;
-    }
-
-    return entry;
   }
 
-  private emit(entry: LogEntry): void {
+  private emit(
+    entry: LogEntry,
+    globalTransports: readonly LogTransport[],
+  ): void {
     if (!this.options.silent) {
       outputToConsole(
         entry,
@@ -173,63 +202,90 @@ export class Logger implements ILogger {
         getRuntime().isBrowser,
       );
     }
-    executeTransports(
-      entry,
-      getGlobalConfig().transports,
-      this.options.transports,
-    );
+    executeTransports(entry, globalTransports, this.options.transports);
   }
 
-  /**
-   * Core logging method.
-   *
-   * Wrapped so a poisoned argument (e.g. a throwing getter, per SAFE-4) can
-   * never propagate out of a log call and crash the caller — logging must be
-   * fail-safe. On internal failure this falls back to a minimal
-   * `console.error` line instead of losing the log entirely.
-   */
   private log(level: LogLevel, ...args: unknown[]): void {
     try {
-      if (!this.shouldLog(level)) return;
+      const globalConfig = getGlobalConfig();
+      if (!this.checkShouldLog(level, globalConfig)) return;
 
-      const { message, data, hasData, error } = parseLogArgs(args);
       const asyncContext = getAsyncContext();
       const asyncMeta = asyncContext?.metadata;
       const hasAsyncMeta =
         asyncMeta !== undefined && Object.keys(asyncMeta).length > 0;
-
-      const entry = this.buildEntry(level, message);
-
       const correlationId =
         this.options.correlationId ?? asyncContext?.correlationId;
+
+      const argCount = args.length;
+      if (argCount === 1 && typeof args[0] === 'string' && !this.hasOptionsMetadata && !hasAsyncMeta) {
+        const entry = this.buildEntry(level, args[0] || 'Empty log');
+        if (correlationId) {
+          entry.correlationId = correlationId;
+        }
+        this.emit(entry, globalConfig.transports);
+        return;
+      }
+
+      if (argCount === 2 && typeof args[0] === 'string' && !this.hasOptionsMetadata && !hasAsyncMeta) {
+        const arg1 = args[1];
+        if (
+          arg1 !== null &&
+          typeof arg1 === 'object' &&
+          !Array.isArray(arg1) &&
+          !(arg1 instanceof Error)
+        ) {
+          const proto = Object.getPrototypeOf(arg1) as object | null;
+          if (proto === Object.prototype || proto === null) {
+            const entry = this.buildEntry(level, args[0] || 'Empty log');
+            if (correlationId) {
+              entry.correlationId = correlationId;
+            }
+            const { opts, isShared } = this.acquireSerializationOptions();
+            try {
+              const serialized = safeSerialize(arg1, opts) as LogContext;
+              if (Object.keys(serialized).length > 0) {
+                entry.data = serialized;
+              }
+            } finally {
+              if (isShared) this.serializingInUse = false;
+            }
+            this.emit(entry, globalConfig.transports);
+            return;
+          }
+        }
+      }
+
+      const { message, data, hasData, error } = parseLogArgs(args);
+      const entry = this.buildEntry(level, message);
       if (correlationId) {
         entry.correlationId = correlationId;
       }
 
       if (hasData || this.hasOptionsMetadata || hasAsyncMeta || error !== undefined) {
-        const serializationOpts = this.getSerializationOptions();
+        const { opts, isShared } = this.acquireSerializationOptions();
+        try {
+          if (hasData || this.hasOptionsMetadata || hasAsyncMeta) {
+            const sourceData =
+              !this.hasOptionsMetadata && !hasAsyncMeta
+                ? data
+                : {
+                    ...asyncMeta,
+                    ...(this.hasOptionsMetadata ? this.options.metadata : undefined),
+                    ...(hasData ? data : undefined),
+                  };
+            entry.data = safeSerialize(sourceData, opts) as LogContext;
+          }
 
-        if (hasData || this.hasOptionsMetadata || hasAsyncMeta) {
-          const sourceData =
-            !this.hasOptionsMetadata && !hasAsyncMeta
-              ? data
-              : {
-                  ...asyncMeta,
-                  ...(this.hasOptionsMetadata ? this.options.metadata : undefined),
-                  ...(hasData ? data : undefined),
-                };
-          entry.data = safeSerialize(
-            sourceData,
-            serializationOpts,
-          ) as LogContext;
-        }
-
-        if (error !== undefined) {
-          entry.error = serializeError(error, serializationOpts);
+          if (error !== undefined) {
+            entry.error = serializeError(error, opts);
+          }
+        } finally {
+          if (isShared) this.serializingInUse = false;
         }
       }
 
-      this.emit(entry);
+      this.emit(entry, globalConfig.transports);
     } catch (internalError) {
       console.error(
         `[@nextrush/log] internal logging failure (context="${this.context}", level="${level}"):`,
@@ -305,7 +361,7 @@ export class Logger implements ILogger {
           }
 
           if (this.shouldLog('debug')) {
-            this.emit(entry);
+            this.emit(entry, getGlobalConfig().transports);
           }
         } catch (internalError) {
           console.error(

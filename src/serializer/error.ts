@@ -5,6 +5,7 @@
 
 import type { SerializationOptions, SerializedError } from '../types/index.js';
 import {
+  type CompiledRedactionMatcher,
   getRedactionMatcher,
   matchesCompiledRedaction,
   REDACTED_PLACEHOLDER,
@@ -33,7 +34,8 @@ export function serializeError(
   }
 
   const matcher = options.redact
-    ? getRedactionMatcher(options.sensitiveKeys)
+    ? ((options.matcher as CompiledRedactionMatcher | undefined) ??
+      getRedactionMatcher(options.sensitiveKeys))
     : undefined;
 
   for (const prop of ERROR_PROPERTIES) {

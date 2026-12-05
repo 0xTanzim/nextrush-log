@@ -7,6 +7,7 @@
 
 import type { SerializationOptions } from '../types/index.js';
 import {
+  type CompiledRedactionMatcher,
   getRedactionMatcher,
   matchesCompiledRedaction,
   REDACTED_PLACEHOLDER,
@@ -25,7 +26,8 @@ export function serializeMap(
 ): Record<string, unknown> {
   const entries: Record<string, unknown> = {};
   const matcher = options.redact
-    ? getRedactionMatcher(options.sensitiveKeys)
+    ? ((options.matcher as CompiledRedactionMatcher | undefined) ??
+      getRedactionMatcher(options.sensitiveKeys))
     : undefined;
   let count = 0;
 
@@ -112,7 +114,8 @@ export function serializePlainObject(
   }
 
   const matcher = options.redact
-    ? getRedactionMatcher(options.sensitiveKeys)
+    ? ((options.matcher as CompiledRedactionMatcher | undefined) ??
+      getRedactionMatcher(options.sensitiveKeys))
     : undefined;
   const limit = keys.length < options.maxKeys ? keys.length : options.maxKeys;
   for (let i = 0; i < limit; i++) {

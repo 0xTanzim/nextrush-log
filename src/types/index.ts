@@ -140,6 +140,7 @@ export interface SerializationOptions {
   seen: WeakSet<object>;
   depth: number;
   redact: boolean;
+  matcher?: unknown;
 }
 
 /** Batch transport configuration */

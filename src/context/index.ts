@@ -52,7 +52,8 @@ export function runWithContext<T>(
   const als = getAsyncLocalStorage();
 
   if (als) {
-    const mergedContext = mergeContext(als.getStore(), context);
+    const prev = als.getStore();
+    const mergedContext = prev === undefined ? context : mergeContext(prev, context);
     return als.run(mergedContext, callback);
   }
 

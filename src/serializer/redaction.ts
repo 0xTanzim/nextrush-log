@@ -231,13 +231,21 @@ export function matchesCompiledRedaction(
 ): boolean {
   if (!key || typeof key !== 'string') return false;
 
-  if (isSimpleLowerAscii(key)) {
-    return matcher.exactKeys.has(key);
+  if (matcher.exactKeys.has(key)) {
+    return true;
   }
 
   const cached = matcher.cache.get(key);
   if (cached !== undefined) {
     return cached;
+  }
+
+  if (isSimpleLowerAscii(key)) {
+    if (matcher.cache.size >= MAX_REDACT_CACHE) {
+      matcher.cache.clear();
+    }
+    matcher.cache.set(key, false);
+    return false;
   }
 
   let matched = false;
