@@ -43,6 +43,8 @@ npm install @nextrush/log
 
 ## Quick Start
 
+![@nextrush/log terminal demo](https://raw.githubusercontent.com/0xTanzim/nextrush-log/main/docs/public/demo.gif)
+
 ```typescript
 import { createLogger } from '@nextrush/log';
 
