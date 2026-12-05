@@ -155,7 +155,7 @@ src/
 ├── types/          # TypeScript definitions
 │   └── index.ts    # All type exports
 │
-└── index.ts        # Main entry point — minimal public surface (~20 exports)
+└── index.ts        # Main entry point — minimal public surface
 ```
 
 ## Log Entry Structure

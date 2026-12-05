@@ -1,8 +1,8 @@
 # API Reference
 
-Complete API documentation for `@nextrush/log` v0.3.0.
+Complete API documentation for `@nextrush/log` v1.0.
 
-> This reference covers the **public surface only** — the ~20 exports available from
+> This reference covers the **public surface only** — the ~30 exports available from
 > `@nextrush/log`, `@nextrush/log/browser`, `@nextrush/log/react`, and `@nextrush/log/testing`.
 > Internal helpers (serialization, redaction matching, runtime detection, etc.) are not
 > part of the public contract and are not documented here — see [CHANGELOG](https://github.com/0xTanzim/nextrush-log/blob/main/CHANGELOG.md)

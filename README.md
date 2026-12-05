@@ -23,7 +23,7 @@ Node.js • Bun • Deno • Browser • React • Next.js • Edge
 - 🚀 **Zero dependencies** — no bloat, no supply-chain risk
 - 🌍 **Universal** — same API on Node, Bun, Deno, edge runtimes, and the browser
 - 🔒 **Production-safe by default** — auto-redaction, log-injection sanitization, and a fail-safe default (redaction stays ON if the runtime environment can't be detected)
-- 📦 **Small, deliberate public API** — ~20 exports total, not hundreds of internal helpers leaking through
+- 📦 **Small, deliberate public API** — ~30 documented exports across four explicit entry points, not hundreds of internal helpers leaking through
 
 **[📖 Documentation](https://0xtanzim.github.io/nextrush-log/)** · **[📋 Changelog](./CHANGELOG.md)**
 
@@ -35,6 +35,8 @@ Node.js • Bun • Deno • Browser • React • Next.js • Edge
 npm install @nextrush/log
 ```
 
+> **v1.0.0 is the stable release.** The documented API is now covered by Semantic Versioning: no breaking change to a documented export or behavior ships without a major version bump.
+>
 > **Coming from v0.2.x?** v0.3.0 is a breaking release that removes redundant/internal exports. See [CHANGELOG.md](./CHANGELOG.md) for the full migration list.
 
 ---

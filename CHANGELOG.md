@@ -1,5 +1,23 @@
 # Changelog
 
+All notable changes to `@nextrush/log` are documented here.
+
+## 1.0.0
+
+### Major Changes
+
+- **v1.0.0 — stable public API.** This release marks the documented API as stable under Semantic Versioning: no breaking change to a documented export or behavior ships without a major version bump.
+  
+  There are **no API changes from 0.4.0**. v1.0.0 consolidates the 0.3.0 surface minimization and the 0.4.0 performance and hardening work into a stable contract:
+  
+  - Public surface stays small and deliberate: 11 exports from `@nextrush/log`, plus `/browser`, `/react`, and `/testing`.
+  - Zero runtime dependencies and identical behavior across Node, Bun, Deno, edge runtimes, browsers, and React.
+  - Production safety defaults: redaction stays ON when the runtime environment cannot be detected, log-injection sanitization is applied before output, and a logging failure never propagates into the caller.
+  - The 0.4.0 performance overhaul (compiled redaction matcher, zero-clone child loggers, allocation-free hot paths) is included.
+  - Packaging is unchanged: ESM + CJS with bundled `.d.ts` / `.d.cts`, `engines.node >= 18`.
+  
+  See `CHANGELOG.md` for the complete release history and the 0.3.0 migration list.
+
 ## 0.4.0
 
 ### Minor Changes
@@ -31,8 +49,6 @@
   - **`prod_json_stringify` (`10k`, 4 keys):** Node `1,524.27 ms -> 12.72 ms` (**120x faster**); Bun `803.98 ms -> 11.08 ms` (**72.6x faster**).
   - **`run_with_context` (`20k`):** Node `45.60 ms -> 17.00 ms` (**2.68x faster**); Bun `31.89 ms -> 6.26 ms` (**5.1x faster**).
   - **Verification:** `10/10` test files (`306/306` tests), `typecheck` (`54/54` files, `0` errors), and `oxlint --type-aware` (`0` warnings/errors) all pass.
-
-All notable changes to `@nextrush/log` are documented here.
 
 ## [0.3.0] — 2026-07-06
 
