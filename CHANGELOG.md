@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.4.0
+
+### Minor Changes
+
+- ### Performance Engineering & Runtime Optimization (v0.4.0)
+  
+  Major internal performance overhaul across redaction, serialization, derived logger creation, config stability, and async context propagation while keeping the public API surface and universal runtime compatibility (`Node`, `Bun`, `Deno`, `Edge`, `Browser`, `React`) 100% intact.
+  
+  #### Key Changes
+  - **$O(T)$ Compiled Redaction Engine (`src/serializer/redaction.ts`, `collections.ts`, `error.ts`):**
+    - Replaced the per-key $O(K \times S)$ `RegExp` tokenization loop across 73+ sensitive keys with a pre-compiled `CompiledRedactionMatcher` (`exactKeys`, `singleTokens`, `phraseSet`) and a bounded `2048`-entry decision cache.
+    - Added a zero-allocation `[a-z0-9]` ASCII fast path and single-pass char-code key tokenizer.
+    - Added a fast digit-count pre-screen (`hasEnoughDigitsForPattern`) in `redactSensitiveValues` and `containsSensitivePattern` to skip global regex scans on clean strings.
+    - Returned `DEFAULT_SENSITIVE_KEYS` directly in `mergeSensitiveKeys([])` without rebuilding `Set`/`Array`.
+  - **Zero-Clone Derived Loggers & Monomorphic Config (`src/core/logger.ts`, `config-store.ts`):**
+    - Added `DerivedLoggerInit` fast path for `child()`, `withCorrelationId()`, and `withMetadata()`, sharing immutable `sensitiveKeys`, `redactionMatcher`, `envBaselineMin`, and `env` while isolating `transports` via shallow copy.
+    - Eliminated `delete config.minLevel` in `ConfigStore.clearGlobalLevel()` and initialized `minLevel: undefined` in `freshConfig()` to prevent V8 HiddenClass deoptimizations (`dependent field type constness changed`).
+    - Inlined the default `['*']` namespace check in `checkShouldLog()`.
+  - **Zero-Allocation Serialization & Hot-Path Cleanup (`src/core/logger.ts`, `parse-log-args.ts`, `serialize.ts`, `collections.ts`, `time.ts`, `pretty.ts`, `console-method.ts`, `runtime/index.ts`, `context/`):**
+    - Reused a per-`Logger` `SerializationOptions` + `WeakSet` instance (with `serializingInUse` re-entrancy guard) and embedded `matcher` directly on `SerializationOptions`.
+    - Added fast paths in `Logger.log()` for 1-arg `(string)` and 2-arg `(string, plainObject)` calls to bypass intermediate `parseLogArgs()` `{ data: {} }` copies, and passed `asyncMeta` directly without `{ ...asyncMeta }` when no extra metadata exists.
+    - Inlined finite `number`, `boolean`, and `null` handling in `serializePlainObject()`, deferred `WeakSet.add`/`delete` on `depth === 0` plain objects until nested object recursion, and mutated/restored `options.depth` in `try/finally`.
+    - Added second-bucket/same-millisecond ISO timestamp caching (`formatEpochMsIso`), removed `new Date(entry.timestamp)` round-trips in `formatPrettyTerminal()`, cached `process.pid`, removed per-call `.bind(console)` in `writeToConsole()`, and prioritized `process.getBuiltinModule?.('node:async_hooks')` for ESM `AsyncLocalStorage` loading.
+  
+  #### Measured Achievements (`taskset -c 0`, `dist/index.js`, `5`-run medians)
+  - **`prod_data_redact` (`10k`, 5 keys, `redact: true`):** Node `v26.12.1` `1,533.17 ms -> 6.67 ms` (**229x faster**, `-99.56%`); Bun `1.4.5` `811.36 ms -> 11.79 ms` (**68.8x faster**).
+  - **`with_correlation_disabled` (`20k`):** Node `70.84 ms -> 1.30 ms` (**54.5x faster**); Bun `93.77 ms -> 2.60 ms` (**36.1x faster**).
+  - **`prod_simple` (`20k`):** Node `24.63 ms -> 2.46 ms` (**10.0x faster**); Bun `12.00 ms -> 6.85 ms` (**1.75x faster**).
+  - **`prod_json_stringify` (`10k`, 4 keys):** Node `1,524.27 ms -> 12.72 ms` (**120x faster**); Bun `803.98 ms -> 11.08 ms` (**72.6x faster**).
+  - **`run_with_context` (`20k`):** Node `45.60 ms -> 17.00 ms` (**2.68x faster**); Bun `31.89 ms -> 6.26 ms` (**5.1x faster**).
+  - **Verification:** `10/10` test files (`306/306` tests), `typecheck` (`54/54` files, `0` errors), and `oxlint --type-aware` (`0` warnings/errors) all pass.
+
 All notable changes to `@nextrush/log` are documented here.
 
 ## [0.3.0] — 2026-07-06
