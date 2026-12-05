@@ -240,14 +240,18 @@ export function isProductionBuild(): boolean {
 /**
  * Get process ID if available
  */
+let cachedPid: number | undefined;
+let pidResolved = false;
+
 export function getProcessId(): number | undefined {
+  if (pidResolved) return cachedPid;
+  pidResolved = true;
   try {
     if (typeof g.process?.pid === 'number') {
-      return g.process.pid;
+      cachedPid = g.process.pid;
     }
   } catch {
-    // PID not available
+    cachedPid = undefined;
   }
-
-  return undefined;
+  return cachedPid;
 }

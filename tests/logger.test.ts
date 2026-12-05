@@ -224,6 +224,25 @@ describe('Logger', () => {
       const parsed = JSON.parse(output) as LogEntry;
       expect(parsed.data?.['service']).toBe('api');
     });
+
+    it('should isolate transports added on derived child loggers', () => {
+      const parentTransport = vi.fn();
+      const childTransport = vi.fn();
+      const parent = createLogger('Parent', {
+        silent: true,
+        transports: [parentTransport],
+      });
+      const child = parent.withCorrelationId('req-iso');
+      child.addTransport(childTransport);
+
+      parent.info('parent msg');
+      expect(parentTransport).toHaveBeenCalledTimes(1);
+      expect(childTransport).not.toHaveBeenCalled();
+
+      child.info('child msg');
+      expect(parentTransport).toHaveBeenCalledTimes(2);
+      expect(childTransport).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('transports', () => {

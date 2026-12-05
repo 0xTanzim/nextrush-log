@@ -43,7 +43,7 @@ export interface LogEntry {
   level: LogLevel;
   context: string;
   message: string;
-  correlationId?: string;
+  correlationId?: string | undefined;
   data?: LogContext;
   error?: SerializedError;
   performance?: PerformanceMetrics;
@@ -68,7 +68,7 @@ export interface LoggerOptions {
   /** Custom transports for log output */
   transports?: LogTransport[];
   /** Correlation ID for request tracing */
-  correlationId?: string;
+  correlationId?: string | undefined;
   /** Additional metadata to include in all logs */
   metadata?: LogContext;
   /** Custom sensitive keys to redact (merged with defaults) */
@@ -95,7 +95,7 @@ export interface ResolvedLoggerOptions {
   pretty: boolean;
   colors: boolean;
   transports: LogTransport[];
-  correlationId?: string;
+  correlationId?: string | undefined;
   metadata: LogContext;
   sensitiveKeys: string[];
   maxDepth: number;

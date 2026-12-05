@@ -5,7 +5,6 @@
 
 /** Default keys that should be redacted from logs */
 export const DEFAULT_SENSITIVE_KEYS: readonly string[] = [
-  // Authentication & Authorization
   'password',
   'passwd',
   'pwd',
@@ -20,8 +19,6 @@ export const DEFAULT_SENSITIVE_KEYS: readonly string[] = [
   'bearer',
   'credential',
   'credentials',
-
-  // Cryptographic
   'private',
   'privatekey',
   'private_key',
@@ -29,8 +26,6 @@ export const DEFAULT_SENSITIVE_KEYS: readonly string[] = [
   'public_key',
   'certificate',
   'cert',
-
-  // Tokens
   'accesstoken',
   'access_token',
   'refreshtoken',
@@ -38,31 +33,23 @@ export const DEFAULT_SENSITIVE_KEYS: readonly string[] = [
   'idtoken',
   'id_token',
   'jwt',
-
-  // Session
   'sessionid',
   'session_id',
   'sessionkey',
   'session_key',
   'cookie',
   'cookies',
-
-  // Security
   'csrf',
   'xsrf',
   'nonce',
   'otp',
   'totp',
   'pin',
-
-  // PII
   'ssn',
   'social_security',
   'socialsecurity',
   'taxid',
   'tax_id',
-
-  // Financial
   'credit',
   'creditcard',
   'credit_card',
@@ -80,19 +67,13 @@ export const DEFAULT_SENSITIVE_KEYS: readonly string[] = [
   'routing_number',
   'bankaccount',
   'bank_account',
-
-  // Database
   'connectionstring',
   'connection_string',
   'dbpassword',
   'db_password',
-
-  // AWS
   'aws_secret',
   'aws_secret_access_key',
   'aws_access_key_id',
-
-  // Generic
   'key',
   'pass',
   'hash',
@@ -100,28 +81,15 @@ export const DEFAULT_SENSITIVE_KEYS: readonly string[] = [
   'signature',
 ] as const;
 
-/** Placeholder for redacted values */
 export const REDACTED_PLACEHOLDER = '[REDACTED]';
 
-/** Patterns for sensitive data in string values */
 const SENSITIVE_VALUE_PATTERNS: readonly RegExp[] = [
-  // SSN (US Social Security Number): XXX-XX-XXXX
   /\b\d{3}-\d{2}-\d{4}\b/g,
-  // Credit card numbers (with or without spaces/dashes)
   /\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b/g,
-  // Credit card with different groupings
   /\b\d{4}[- ]?\d{6}[- ]?\d{5}\b/g,
 ] as const;
 
-/**
- * Sensitive keyword entries that are single generic English words. When one of
- * these appears as only ONE segment inside a larger compound key (e.g. the
- * "key" in "primaryKey"), the compound is a normal identifier, not a secret —
- * so these only redact when they are the ENTIRE normalized key, not merely a
- * segment of it. Multi-word/compound entries (e.g. "api_key", "auth") keep
- * matching as whole segments/sequences since they're specific enough not to
- * over-redact (see SAFE-11).
- */
+/** Generic words that only redact as the full normalized key, never as a compound segment. */
 const GENERIC_SINGLE_WORD_KEYS: ReadonlySet<string> = new Set([
   'key',
   'pass',
@@ -130,94 +98,215 @@ const GENERIC_SINGLE_WORD_KEYS: ReadonlySet<string> = new Set([
   'auth',
 ]);
 
-/**
- * Split a key into lowercase tokens on camelCase, snake_case, and
- * kebab-case boundaries.
- */
-function tokenize(key: string): string[] {
-  return key
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/[-_\s]+/g, '_')
-    .toLowerCase()
-    .split('_')
-    .filter(Boolean);
+const MAX_REDACT_CACHE = 2048;
+
+export interface CompiledRedactionMatcher {
+  readonly exactKeys: ReadonlySet<string>;
+  readonly singleTokens: ReadonlySet<string>;
+  readonly phraseSet: ReadonlySet<string>;
+  readonly minPhraseLen: number;
+  readonly maxPhraseLen: number;
+  readonly cache: Map<string, boolean>;
 }
 
-/**
- * Check whether `needle`'s tokens appear as a contiguous run within
- * `haystack`'s tokens (aligned on token boundaries, not substrings).
- */
-function containsTokenSequence(haystack: string[], needle: string[]): boolean {
-  if (needle.length === 0 || needle.length > haystack.length) return false;
-
-  for (let start = 0; start <= haystack.length - needle.length; start++) {
-    let matches = true;
-    for (let i = 0; i < needle.length; i++) {
-      if (haystack[start + i] !== needle[i]) {
-        matches = false;
-        break;
-      }
+function isSimpleLowerAscii(key: string): boolean {
+  const len = key.length;
+  for (let i = 0; i < len; i++) {
+    const c = key.charCodeAt(i);
+    if (!((c >= 97 && c <= 122) || (c >= 48 && c <= 57))) {
+      return false;
     }
-    if (matches) return true;
   }
-  return false;
+  return len > 0;
 }
 
-/**
- * Check if a key should be redacted based on sensitive patterns.
- * Case-insensitive, whole-token matching: a sensitive keyword must match a
- * full token or contiguous token sequence in the key (split on camelCase,
- * snake_case, kebab-case boundaries) — not an arbitrary substring. This
- * avoids over-redacting compounds like "primaryKey", "passport", "author",
- * "wildcard", "hashtag", or "monkey" that merely CONTAIN a sensitive
- * substring (SAFE-11).
- */
-export function shouldRedact(key: string, sensitiveKeys: string[]): boolean {
-  if (!key || typeof key !== 'string') return false;
+function tokenizeKey(key: string): string[] {
+  const tokens: string[] = [];
+  const len = key.length;
+  let token = '';
+  let prevWasLowerOrDigit = false;
 
-  const lowerKey = key.toLowerCase();
-  const keyTokens = tokenize(key);
-
-  for (const sensitive of sensitiveKeys) {
-    const lowerSensitive = sensitive.toLowerCase();
-
-    // Exact whole-string match always redacts (covers multi-word sensitive
-    // entries and keys with no segment boundaries at all).
-    if (lowerKey === lowerSensitive) return true;
-
-    if (GENERIC_SINGLE_WORD_KEYS.has(lowerSensitive)) {
-      // Generic single-word entries only redact the whole key, never a lone
-      // segment of a larger compound (handled by the exact match above).
+  for (let i = 0; i < len; i++) {
+    const c = key.charCodeAt(i);
+    if (c === 45 || c === 95 || c === 32 || (c >= 9 && c <= 13)) {
+      if (token.length > 0) {
+        tokens.push(token);
+        token = '';
+      }
+      prevWasLowerOrDigit = false;
       continue;
     }
 
-    const sensitiveTokens = tokenize(sensitive);
-    if (containsTokenSequence(keyTokens, sensitiveTokens)) {
-      return true;
+    if (c >= 65 && c <= 90) {
+      if (prevWasLowerOrDigit && token.length > 0) {
+        tokens.push(token);
+        token = '';
+      }
+      token += String.fromCharCode(c + 32);
+      prevWasLowerOrDigit = false;
+      continue;
+    }
+
+    if (c >= 97 && c <= 122) {
+      token += key[i]!;
+      prevWasLowerOrDigit = true;
+      continue;
+    }
+
+    if (c >= 48 && c <= 57) {
+      token += key[i]!;
+      prevWasLowerOrDigit = true;
+      continue;
+    }
+
+    token += key[i]!.toLowerCase();
+    prevWasLowerOrDigit = false;
+  }
+
+  if (token.length > 0) {
+    tokens.push(token);
+  }
+  return tokens;
+}
+
+export function compileRedactionMatcher(
+  sensitiveKeys: readonly string[],
+): CompiledRedactionMatcher {
+  const exactKeys = new Set<string>();
+  const singleTokens = new Set<string>();
+  const phraseSet = new Set<string>();
+  let minPhraseLen = 0x7fffffff;
+  let maxPhraseLen = 0;
+
+  for (let i = 0; i < sensitiveKeys.length; i++) {
+    const sensitive = sensitiveKeys[i]!;
+    const lowerSensitive = sensitive.toLowerCase();
+    exactKeys.add(lowerSensitive);
+
+    if (GENERIC_SINGLE_WORD_KEYS.has(lowerSensitive)) {
+      continue;
+    }
+
+    const tokens = tokenizeKey(sensitive);
+    if (tokens.length === 1) {
+      singleTokens.add(tokens[0]!);
+    } else if (tokens.length > 1) {
+      phraseSet.add(tokens.join('\0'));
+      if (tokens.length < minPhraseLen) minPhraseLen = tokens.length;
+      if (tokens.length > maxPhraseLen) maxPhraseLen = tokens.length;
     }
   }
 
+  return {
+    exactKeys,
+    singleTokens,
+    phraseSet,
+    minPhraseLen,
+    maxPhraseLen,
+    cache: new Map<string, boolean>(),
+  };
+}
+
+const DEFAULT_MATCHER = compileRedactionMatcher(DEFAULT_SENSITIVE_KEYS);
+const MATCHER_CACHE = new WeakMap<readonly string[], CompiledRedactionMatcher>();
+MATCHER_CACHE.set(DEFAULT_SENSITIVE_KEYS, DEFAULT_MATCHER);
+
+export function getRedactionMatcher(
+  sensitiveKeys: readonly string[],
+): CompiledRedactionMatcher {
+  if (sensitiveKeys === DEFAULT_SENSITIVE_KEYS) {
+    return DEFAULT_MATCHER;
+  }
+  let matcher = MATCHER_CACHE.get(sensitiveKeys);
+  if (matcher === undefined) {
+    matcher = compileRedactionMatcher(sensitiveKeys);
+    MATCHER_CACHE.set(sensitiveKeys, matcher);
+  }
+  return matcher;
+}
+
+export function matchesCompiledRedaction(
+  key: string,
+  matcher: CompiledRedactionMatcher,
+): boolean {
+  if (!key || typeof key !== 'string') return false;
+
+  if (isSimpleLowerAscii(key)) {
+    return matcher.exactKeys.has(key);
+  }
+
+  const cached = matcher.cache.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  let matched = false;
+  const lowerKey = key.toLowerCase();
+  if (matcher.exactKeys.has(lowerKey)) {
+    matched = true;
+  } else {
+    const keyTokens = tokenizeKey(key);
+    for (let i = 0; i < keyTokens.length; i++) {
+      if (matcher.singleTokens.has(keyTokens[i]!)) {
+        matched = true;
+        break;
+      }
+    }
+
+    if (!matched && matcher.maxPhraseLen >= 2 && keyTokens.length >= matcher.minPhraseLen) {
+      const maxLen = Math.min(keyTokens.length, matcher.maxPhraseLen);
+      outer: for (let len = matcher.minPhraseLen; len <= maxLen; len++) {
+        for (let start = 0; start <= keyTokens.length - len; start++) {
+          let joined = keyTokens[start]!;
+          for (let j = 1; j < len; j++) {
+            joined += '\0' + keyTokens[start + j]!;
+          }
+          if (matcher.phraseSet.has(joined)) {
+            matched = true;
+            break outer;
+          }
+        }
+      }
+    }
+  }
+
+  if (matcher.cache.size >= MAX_REDACT_CACHE) {
+    matcher.cache.clear();
+  }
+  matcher.cache.set(key, matched);
+  return matched;
+}
+
+export function shouldRedact(key: string, sensitiveKeys: string[]): boolean {
+  if (!key || typeof key !== 'string') return false;
+  return matchesCompiledRedaction(key, getRedactionMatcher(sensitiveKeys));
+}
+
+function hasEnoughDigitsForPattern(value: string): boolean {
+  if (value.length < 11) return false;
+  let digits = 0;
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    if (c >= 48 && c <= 57) {
+      digits++;
+      if (digits >= 9) return true;
+    }
+  }
   return false;
 }
 
-/**
- * Redact sensitive patterns from string values
- * Detects and masks SSNs, credit card numbers, etc.
- */
 export function redactSensitiveValues(value: string): string {
+  if (!hasEnoughDigitsForPattern(value)) return value;
   let result = value;
   for (const pattern of SENSITIVE_VALUE_PATTERNS) {
-    // Reset lastIndex for global patterns
     pattern.lastIndex = 0;
     result = result.replace(pattern, REDACTED_PLACEHOLDER);
   }
   return result;
 }
 
-/**
- * Check if a string value contains sensitive patterns
- */
 export function containsSensitivePattern(value: string): boolean {
+  if (!hasEnoughDigitsForPattern(value)) return false;
   for (const pattern of SENSITIVE_VALUE_PATTERNS) {
     pattern.lastIndex = 0;
     if (pattern.test(value)) {
@@ -227,21 +316,16 @@ export function containsSensitivePattern(value: string): boolean {
   return false;
 }
 
-/**
- * Create a merged list of sensitive keys with defaults
- */
 export function mergeSensitiveKeys(customKeys: string[] = []): string[] {
+  if (customKeys.length === 0) {
+    return DEFAULT_SENSITIVE_KEYS as string[];
+  }
   const merged = new Set([...DEFAULT_SENSITIVE_KEYS, ...customKeys]);
   return Array.from(merged);
 }
 
-/**
- * Sanitize context names to prevent log injection
- * Removes control characters that could break log parsing
- */
 export function sanitizeContext(context: string): string {
   if (!context || typeof context !== 'string') return 'unknown';
-  // Remove newlines, tabs, and other control characters
   // oxlint-disable-next-line eslint/no-control-regex -- C0 + DEL, intentional for log injection hardening
   return context.replace(/[\r\n\t\x00-\x1F\x7F]/g, '_');
 }

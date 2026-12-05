@@ -40,14 +40,25 @@ function createNodeRequire(): NodeJS.Require {
 
 function loadAsyncLocalStorage(): AsyncLocalStorageType<AsyncLogContext> | null {
   try {
+    const proc = (
+      globalThis as {
+        process?: { getBuiltinModule?: (id: string) => unknown };
+      }
+    ).process;
+    if (typeof proc?.getBuiltinModule === 'function') {
+      const asyncHooks = proc.getBuiltinModule('node:async_hooks') as
+        | { AsyncLocalStorage: new () => AsyncLocalStorageType<AsyncLogContext> }
+        | undefined;
+      if (asyncHooks?.AsyncLocalStorage) {
+        return new asyncHooks.AsyncLocalStorage();
+      }
+    }
     const nodeRequire = createNodeRequire();
     const asyncHooks = nodeRequire('node:async_hooks') as {
       AsyncLocalStorage: new () => AsyncLocalStorageType<AsyncLogContext>;
     };
     return new asyncHooks.AsyncLocalStorage();
   } catch {
-    // AsyncLocalStorage genuinely unavailable (browser, edge runtime without
-    // Node compat, etc.) — caller falls back to the context stack.
     return null;
   }
 }

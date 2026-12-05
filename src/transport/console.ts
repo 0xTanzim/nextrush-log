@@ -8,7 +8,7 @@ import { formatJSON } from '../formatter/json.js';
 import { formatPrettyTerminal } from '../formatter/pretty.js';
 import { getRuntime } from '../runtime/index.js';
 import type { LogEntry, LogTransport } from '../types/index.js';
-import { getConsoleMethod } from '../utils/console-method.js';
+import { writeToConsole } from '../utils/console-method.js';
 
 export interface ConsoleTransportOptions {
   /** Enable pretty formatting */
@@ -65,12 +65,9 @@ export function outputToConsole(
     return;
   }
 
-  // Terminal/Server: format appropriately
   const formatted = pretty
     ? formatPrettyTerminal(entry, colors)
     : formatJSON(entry);
 
-  // Select console method based on level
-  const logFn = getConsoleMethod(entry.level);
-  logFn(formatted);
+  writeToConsole(entry.level, formatted);
 }

@@ -674,3 +674,50 @@ describe('isError', () => {
     ).toBe(false);
   });
 });
+
+describe('compiled redaction parity and cache bounds', () => {
+  it('matches all compound and generic single-word redaction rules', () => {
+    const keys = mergeSensitiveKeys();
+    const shouldMatch = [
+      'password',
+      'userPassword',
+      'apiKey',
+      'api_key',
+      'X-Api-Key',
+      'API_KEY',
+      'oauth2AccessToken',
+      'aws_secret_access_key',
+      'awsAccessKeyId',
+      'key',
+      'KEY',
+      'auth',
+      'authorization',
+    ];
+    const shouldNotMatch = [
+      'primaryKey',
+      'passportId',
+      'author',
+      'hashtag',
+      'monkey',
+      'token123',
+      'method',
+      'durationMs',
+      'status',
+    ];
+
+    for (const k of shouldMatch) {
+      expect(shouldRedact(k, keys), `expected redact for ${k}`).toBe(true);
+    }
+    for (const k of shouldNotMatch) {
+      expect(shouldRedact(k, keys), `expected keep for ${k}`).toBe(false);
+    }
+  });
+
+  it('handles > 2500 unique keys without losing accuracy across cache rollover', () => {
+    const keys = mergeSensitiveKeys();
+    for (let i = 0; i < 2600; i++) {
+      expect(shouldRedact(`Dynamic_Field_${i}`, keys)).toBe(false);
+      expect(shouldRedact(`Dynamic_Secret_${i}`, keys)).toBe(true);
+    }
+  });
+});

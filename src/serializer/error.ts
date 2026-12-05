@@ -4,7 +4,11 @@
  */
 
 import type { SerializationOptions, SerializedError } from '../types/index.js';
-import { REDACTED_PLACEHOLDER, shouldRedact } from './redaction.js';
+import {
+  getRedactionMatcher,
+  matchesCompiledRedaction,
+  REDACTED_PLACEHOLDER,
+} from './redaction.js';
 import { safeSerialize } from './serialize.js';
 
 /** Well-known error properties to extract */
@@ -28,13 +32,16 @@ export function serializeError(
     serialized.stack = error.stack;
   }
 
-  // Handle common error properties
+  const matcher = options.redact
+    ? getRedactionMatcher(options.sensitiveKeys)
+    : undefined;
+
   for (const prop of ERROR_PROPERTIES) {
     if (prop in error) {
       const value = (error as unknown as Record<string, unknown>)[prop];
       if (value !== undefined) {
         serialized[prop] =
-          options.redact && shouldRedact(prop, options.sensitiveKeys)
+          matcher !== undefined && matchesCompiledRedaction(prop, matcher)
             ? REDACTED_PLACEHOLDER
             : value;
       }
@@ -97,7 +104,7 @@ export function serializeError(
     if (key === 'stack' || key === 'cause' || key === 'errors') continue;
 
     try {
-      if (options.redact && shouldRedact(key, options.sensitiveKeys)) {
+      if (matcher !== undefined && matchesCompiledRedaction(key, matcher)) {
         serialized[key] = REDACTED_PLACEHOLDER;
         continue;
       }

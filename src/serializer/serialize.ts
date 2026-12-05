@@ -120,43 +120,23 @@ function serializeObject(
 ): unknown {
   const { maxDepth, seen, depth } = options;
 
-  // Circular reference detection
   if (seen.has(value)) {
     return PLACEHOLDERS.CIRCULAR;
   }
 
-  // Depth limit
   if (depth >= maxDepth) {
     return PLACEHOLDERS.MAX_DEPTH;
   }
 
-  // Track this object for the duration of its own subtree only (ancestry-
-  // scoped, not global) — removed in the `finally` below once every branch
-  // that may recurse into `value`'s children has finished, so a merely
-  // repeated (non-circular) reference isn't mistaken for a true cycle.
   seen.add(value);
+  options.depth = depth + 1;
 
   try {
-    return serializeKnownObjectType(value, nextOptionsFor(options));
+    return serializeKnownObjectType(value, options);
   } finally {
+    options.depth = depth;
     seen.delete(value);
   }
-}
-
-/**
- * Build the options passed one level deeper into an object's subtree.
- */
-function nextOptionsFor(options: SerializationOptions): SerializationOptions {
-  return {
-    maxDepth: options.maxDepth,
-    maxStringLength: options.maxStringLength,
-    maxArrayLength: options.maxArrayLength,
-    maxKeys: options.maxKeys,
-    sensitiveKeys: options.sensitiveKeys,
-    seen: options.seen,
-    depth: options.depth + 1,
-    redact: options.redact,
-  };
 }
 
 /**
@@ -234,12 +214,21 @@ function serializeKnownObjectType(
   value: object,
   nextOptions: SerializationOptions,
 ): unknown {
-  for (const [matches, serialize] of OBJECT_TYPE_HANDLERS) {
-    if (matches(value)) {
-      return serialize(value, nextOptions);
+  if (Array.isArray(value)) {
+    return serializeArray(value, nextOptions);
+  }
+
+  const proto = Object.getPrototypeOf(value) as object | null;
+  if (proto === Object.prototype || proto === null) {
+    return serializePlainObject(value, nextOptions);
+  }
+
+  for (let i = 0; i < OBJECT_TYPE_HANDLERS.length; i++) {
+    const entry = OBJECT_TYPE_HANDLERS[i]!;
+    if (entry[0](value)) {
+      return entry[1](value, nextOptions);
     }
   }
 
-  // Handle plain objects (including null prototype objects)
   return serializePlainObject(value, nextOptions);
 }

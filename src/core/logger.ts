@@ -12,7 +12,9 @@
 import { getAsyncContext } from '../context/index.js';
 import { getProcessId, getRuntime } from '../runtime/index.js';
 import {
+  type CompiledRedactionMatcher,
   createSerializationOptions,
+  getRedactionMatcher,
   mergeSensitiveKeys,
   safeSerialize,
   sanitizeContext,
@@ -30,7 +32,7 @@ import type {
   SerializationOptions,
   Timer,
 } from '../types/index.js';
-import { formatTimestamp, getTime } from '../utils/time.js';
+import { getTime, now } from '../utils/time.js';
 import { getGlobalConfig, isNamespaceEnabled } from './config.js';
 import { shouldLog as shouldLogLevel, stricterMinLevel } from './levels.js';
 import { parseLogArgs } from './parse-log-args.js';
@@ -47,10 +49,21 @@ import { executeTransports } from './transport-pipeline.js';
  * logger.error('Failed to connect', new Error('Connection refused'));
  * ```
  */
+interface DerivedLoggerInit {
+  resolved: ResolvedLoggerOptions;
+  sensitiveKeys: string[];
+  redactionMatcher: CompiledRedactionMatcher;
+  explicitUserMin: LogLevel | undefined;
+  envBaselineMin: LogLevel;
+  hasOptionsMetadata: boolean;
+}
+
 export class Logger implements ILogger {
   private readonly context: string;
   private options: ResolvedLoggerOptions;
   private readonly sensitiveKeys: string[];
+  private readonly redactionMatcher: CompiledRedactionMatcher;
+  private readonly hasOptionsMetadata: boolean;
   /**
    * Per-instance level from constructor or `setLevel` only (undefined = use global defaults + env floor).
    * Not the same as resolved `this.options.minLevel` when that was only from global defaults.
@@ -59,7 +72,22 @@ export class Logger implements ILogger {
   /** Environment baseline (dev/test vs prod) fixed at construction */
   private readonly envBaselineMin: LogLevel;
 
-  constructor(context: string, options: LoggerOptions = {}) {
+  constructor(
+    context: string,
+    options: LoggerOptions = {},
+    derived?: DerivedLoggerInit,
+  ) {
+    if (derived !== undefined) {
+      this.context = context;
+      this.options = derived.resolved;
+      this.sensitiveKeys = derived.sensitiveKeys;
+      this.redactionMatcher = derived.redactionMatcher;
+      this.hasOptionsMetadata = derived.hasOptionsMetadata;
+      this.explicitUserMin = derived.explicitUserMin;
+      this.envBaselineMin = derived.envBaselineMin;
+      return;
+    }
+
     this.context = sanitizeContext(context);
     this.explicitUserMin = options.minLevel;
 
@@ -72,6 +100,8 @@ export class Logger implements ILogger {
     this.options = resolved;
     this.envBaselineMin = envBaselineMin;
     this.sensitiveKeys = mergeSensitiveKeys(this.options.sensitiveKeys);
+    this.redactionMatcher = getRedactionMatcher(this.sensitiveKeys);
+    this.hasOptionsMetadata = Object.keys(this.options.metadata).length > 0;
   }
 
   /** Effective minimum level: singleton `configure` + per-logger + env baseline */
@@ -119,7 +149,7 @@ export class Logger implements ILogger {
 
   private buildEntry(level: LogLevel, message: string): LogEntry {
     const entry: LogEntry = {
-      timestamp: formatTimestamp(new Date()),
+      timestamp: now(),
       level,
       context: this.context,
       message,
@@ -162,15 +192,11 @@ export class Logger implements ILogger {
     try {
       if (!this.shouldLog(level)) return;
 
-      const { message, data, error } = parseLogArgs(args);
-      const serializationOpts = this.getSerializationOptions();
+      const { message, data, hasData, error } = parseLogArgs(args);
       const asyncContext = getAsyncContext();
-
-      const combinedData = {
-        ...asyncContext?.metadata,
-        ...this.options.metadata,
-        ...data,
-      };
+      const asyncMeta = asyncContext?.metadata;
+      const hasAsyncMeta =
+        asyncMeta !== undefined && Object.keys(asyncMeta).length > 0;
 
       const entry = this.buildEntry(level, message);
 
@@ -180,15 +206,27 @@ export class Logger implements ILogger {
         entry.correlationId = correlationId;
       }
 
-      if (Object.keys(combinedData).length > 0) {
-        entry.data = safeSerialize(
-          combinedData,
-          serializationOpts,
-        ) as LogContext;
-      }
+      if (hasData || this.hasOptionsMetadata || hasAsyncMeta || error !== undefined) {
+        const serializationOpts = this.getSerializationOptions();
 
-      if (error) {
-        entry.error = serializeError(error, serializationOpts);
+        if (hasData || this.hasOptionsMetadata || hasAsyncMeta) {
+          const sourceData =
+            !this.hasOptionsMetadata && !hasAsyncMeta
+              ? data
+              : {
+                  ...asyncMeta,
+                  ...(this.hasOptionsMetadata ? this.options.metadata : undefined),
+                  ...(hasData ? data : undefined),
+                };
+          entry.data = safeSerialize(
+            sourceData,
+            serializationOpts,
+          ) as LogContext;
+        }
+
+        if (error !== undefined) {
+          entry.error = serializeError(error, serializationOpts);
+        }
       }
 
       this.emit(entry);
@@ -292,11 +330,82 @@ export class Logger implements ILogger {
    */
   child(
     additionalContext: string,
-    options: Partial<LoggerOptions> = {},
+    options?: Partial<LoggerOptions>,
   ): Logger {
     const newContext = additionalContext
-      ? `${this.context}:${additionalContext}`
+      ? `${this.context}:${sanitizeContext(additionalContext)}`
       : this.context;
+
+    if (options === undefined) {
+      const base = this.options;
+      const resolved: ResolvedLoggerOptions = {
+        minLevel: base.minLevel,
+        pretty: base.pretty,
+        colors: base.colors,
+        transports: base.transports.length === 0 ? [] : base.transports.slice(),
+        correlationId: base.correlationId,
+        metadata: base.metadata,
+        sensitiveKeys: base.sensitiveKeys,
+        maxDepth: base.maxDepth,
+        maxStringLength: base.maxStringLength,
+        maxArrayLength: base.maxArrayLength,
+        samplingRate: base.samplingRate,
+        silent: base.silent,
+        redact: base.redact,
+        env: base.env,
+      };
+      return new Logger(newContext, undefined, {
+        resolved,
+        sensitiveKeys: this.sensitiveKeys,
+        redactionMatcher: this.redactionMatcher,
+        explicitUserMin: this.explicitUserMin,
+        envBaselineMin: this.envBaselineMin,
+        hasOptionsMetadata: this.hasOptionsMetadata,
+      });
+    }
+
+    const hasCustomSensitive =
+      options.sensitiveKeys !== undefined && options.sensitiveKeys.length > 0;
+    if (options.env === undefined && !hasCustomSensitive) {
+      const base = this.options;
+      const explicitMin = options.minLevel ?? this.explicitUserMin;
+      const metadata =
+        options.metadata !== undefined
+          ? this.hasOptionsMetadata
+            ? { ...base.metadata, ...options.metadata }
+            : { ...options.metadata }
+          : base.metadata;
+      const resolved: ResolvedLoggerOptions = {
+        minLevel: explicitMin ?? base.minLevel,
+        pretty: options.pretty ?? base.pretty,
+        colors: options.colors ?? base.colors,
+        transports:
+          options.transports ??
+          (base.transports.length === 0 ? [] : base.transports.slice()),
+        correlationId: options.correlationId ?? base.correlationId,
+        metadata,
+        sensitiveKeys: base.sensitiveKeys,
+        maxDepth: options.maxDepth ?? base.maxDepth,
+        maxStringLength: options.maxStringLength ?? base.maxStringLength,
+        maxArrayLength: options.maxArrayLength ?? base.maxArrayLength,
+        samplingRate: options.samplingRate ?? base.samplingRate,
+        silent: options.silent ?? base.silent,
+        redact: options.redact ?? base.redact,
+        env: base.env,
+      };
+      return new Logger(newContext, undefined, {
+        resolved,
+        sensitiveKeys: this.sensitiveKeys,
+        redactionMatcher: this.redactionMatcher,
+        explicitUserMin: explicitMin,
+        envBaselineMin: this.envBaselineMin,
+        hasOptionsMetadata:
+          options.metadata !== undefined
+            ? Object.keys(metadata).length > 0
+            : this.hasOptionsMetadata,
+      });
+    }
+
     const childOptions = deriveChildOptions(
       this.options,
       this.explicitUserMin,
@@ -309,14 +418,65 @@ export class Logger implements ILogger {
    * Create a child logger with a correlation ID
    */
   withCorrelationId(correlationId: string): Logger {
-    return this.child('', { correlationId });
+    const base = this.options;
+    const resolved: ResolvedLoggerOptions = {
+      minLevel: base.minLevel,
+      pretty: base.pretty,
+      colors: base.colors,
+      transports: base.transports.length === 0 ? [] : base.transports.slice(),
+      correlationId,
+      metadata: base.metadata,
+      sensitiveKeys: base.sensitiveKeys,
+      maxDepth: base.maxDepth,
+      maxStringLength: base.maxStringLength,
+      maxArrayLength: base.maxArrayLength,
+      samplingRate: base.samplingRate,
+      silent: base.silent,
+      redact: base.redact,
+      env: base.env,
+    };
+    return new Logger(this.context, undefined, {
+      resolved,
+      sensitiveKeys: this.sensitiveKeys,
+      redactionMatcher: this.redactionMatcher,
+      explicitUserMin: this.explicitUserMin,
+      envBaselineMin: this.envBaselineMin,
+      hasOptionsMetadata: this.hasOptionsMetadata,
+    });
   }
 
   /**
    * Create a child logger with additional metadata
    */
   withMetadata(metadata: LogContext): Logger {
-    return this.child('', { metadata });
+    const base = this.options;
+    const mergedMetadata = this.hasOptionsMetadata
+      ? { ...base.metadata, ...metadata }
+      : { ...metadata };
+    const resolved: ResolvedLoggerOptions = {
+      minLevel: base.minLevel,
+      pretty: base.pretty,
+      colors: base.colors,
+      transports: base.transports.length === 0 ? [] : base.transports.slice(),
+      correlationId: base.correlationId,
+      metadata: mergedMetadata,
+      sensitiveKeys: base.sensitiveKeys,
+      maxDepth: base.maxDepth,
+      maxStringLength: base.maxStringLength,
+      maxArrayLength: base.maxArrayLength,
+      samplingRate: base.samplingRate,
+      silent: base.silent,
+      redact: base.redact,
+      env: base.env,
+    };
+    return new Logger(this.context, undefined, {
+      resolved,
+      sensitiveKeys: this.sensitiveKeys,
+      redactionMatcher: this.redactionMatcher,
+      explicitUserMin: this.explicitUserMin,
+      envBaselineMin: this.envBaselineMin,
+      hasOptionsMetadata: Object.keys(mergedMetadata).length > 0,
+    });
   }
 
   /**

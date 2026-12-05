@@ -6,7 +6,6 @@
 import type { LogEntry, LogLevel, SerializedError } from '../types/index.js';
 import { ANSI, getColors } from '../utils/colors.js';
 import { LEVEL_ICONS } from '../utils/level-icons.js';
-import { formatPrettyTimestamp } from '../utils/time.js';
 
 /** Level-specific colors */
 const LEVEL_COLORS: Record<LogLevel, string> = {
@@ -70,7 +69,7 @@ export function formatPrettyTerminal(
 
   // Timestamp
   parts.push(
-    `${c.gray}${formatPrettyTimestamp(new Date(entry.timestamp))}${c.reset}`,
+    `${c.gray}${entry.timestamp.replace('T', ' ').slice(0, -1)}${c.reset}`,
   );
 
   // Level with icon

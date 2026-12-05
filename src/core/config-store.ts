@@ -18,7 +18,7 @@ export interface GlobalLoggerConfig {
    * Global minimum level floor: combined with each logger’s level by taking the **stricter**
    * of the two (e.g. global `trace` + instance `error` → only `error` and above).
    */
-  minLevel?: LogLevel;
+  minLevel?: LogLevel | undefined;
   /** Force silent mode globally */
   silent: boolean;
   /** Global transports applied to all loggers */
@@ -41,6 +41,7 @@ const DEFAULT_CONFIG_VALUES = {
 function freshConfig(): GlobalLoggerConfig {
   return {
     enabled: DEFAULT_CONFIG_VALUES.enabled,
+    minLevel: undefined,
     silent: DEFAULT_CONFIG_VALUES.silent,
     transports: [],
     enabledNamespaces: ['*'],
@@ -70,8 +71,16 @@ export interface ConfigStore {
 /** Create an independent, isolated config store. */
 export function createConfigStore(): ConfigStore {
   let config: GlobalLoggerConfig = freshConfig();
+  let hasCustomNamespaces = false;
   const listeners = new Set<() => void>();
   const namespaceMatcher = createNamespaceMatcher();
+
+  function updateCustomNamespaceFlag(): void {
+    hasCustomNamespaces =
+      config.disabledNamespaces.length > 0 ||
+      config.enabledNamespaces.length !== 1 ||
+      config.enabledNamespaces[0] !== '*';
+  }
 
   function notify(): void {
     for (const listener of listeners) {
@@ -90,6 +99,7 @@ export function createConfigStore(): ConfigStore {
         next.defaults = { ...config.defaults, ...options.defaults };
       }
       config = next;
+      updateCustomNamespaceFlag();
       notify();
     },
 
@@ -99,14 +109,13 @@ export function createConfigStore(): ConfigStore {
 
     resetConfig() {
       config = freshConfig();
+      hasCustomNamespaces = false;
       namespaceMatcher.clearCache();
       notify();
     },
 
     clearGlobalLevel() {
-      if ('minLevel' in config) {
-        delete config.minLevel;
-      }
+      config.minLevel = undefined;
       notify();
     },
 
@@ -137,16 +146,19 @@ export function createConfigStore(): ConfigStore {
 
     enableNamespaces(patterns) {
       config.enabledNamespaces = patterns;
+      updateCustomNamespaceFlag();
       notify();
     },
 
     disableNamespaces(patterns) {
       config.disabledNamespaces = patterns;
+      updateCustomNamespaceFlag();
       notify();
     },
 
     isNamespaceEnabled(namespace) {
       if (!config.enabled) return false;
+      if (!hasCustomNamespaces) return true;
 
       // Check disabled patterns first (higher priority)
       for (const pattern of config.disabledNamespaces) {
@@ -204,6 +216,7 @@ export function createConfigStore(): ConfigStore {
         config.enabledNamespaces = logNamespaces
           .split(',')
           .map((s) => s.trim());
+        updateCustomNamespaceFlag();
       }
 
       if (nodeEnv === 'production') {

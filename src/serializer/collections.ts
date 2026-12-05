@@ -6,7 +6,11 @@
  */
 
 import type { SerializationOptions } from '../types/index.js';
-import { REDACTED_PLACEHOLDER, shouldRedact } from './redaction.js';
+import {
+  getRedactionMatcher,
+  matchesCompiledRedaction,
+  REDACTED_PLACEHOLDER,
+} from './redaction.js';
 import { safeSerialize } from './serialize.js';
 
 /** Placeholder for objects whose own keys could not be read */
@@ -20,6 +24,9 @@ export function serializeMap(
   options: SerializationOptions,
 ): Record<string, unknown> {
   const entries: Record<string, unknown> = {};
+  const matcher = options.redact
+    ? getRedactionMatcher(options.sensitiveKeys)
+    : undefined;
   let count = 0;
 
   for (const [key, value] of map) {
@@ -31,7 +38,7 @@ export function serializeMap(
     const keyStr =
       typeof key === 'string' ? key : String(safeSerialize(key, options));
 
-    if (options.redact && shouldRedact(keyStr, options.sensitiveKeys)) {
+    if (matcher !== undefined && matchesCompiledRedaction(keyStr, matcher)) {
       entries[keyStr] = REDACTED_PLACEHOLDER;
     } else {
       entries[keyStr] = safeSerialize(value, options);
@@ -104,11 +111,16 @@ export function serializePlainObject(
     return { __error: UNSERIALIZABLE_PLACEHOLDER };
   }
 
-  for (const key of keys.slice(0, options.maxKeys)) {
+  const matcher = options.redact
+    ? getRedactionMatcher(options.sensitiveKeys)
+    : undefined;
+  const limit = keys.length < options.maxKeys ? keys.length : options.maxKeys;
+  for (let i = 0; i < limit; i++) {
+    const key = keys[i]!;
     try {
       const value = (obj as Record<string, unknown>)[key];
 
-      if (options.redact && shouldRedact(key, options.sensitiveKeys)) {
+      if (matcher !== undefined && matchesCompiledRedaction(key, matcher)) {
         serialized[key] = REDACTED_PLACEHOLDER;
       } else {
         serialized[key] = safeSerialize(value, options);

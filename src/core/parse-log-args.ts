@@ -1,61 +1,54 @@
-/**
- * Flexible log-argument parsing, extracted from the Logger class (ARCH-1).
- *
- * Supports: (message), (error), (data), (message, data), (message, error), etc.
- * Kept as a pure function so it is independently testable and reusable by
- * `testing/index.ts`'s mock logger instead of diverging from production
- * parsing (see REPORT.md DEAD-2).
- */
-
 import type { LogContext } from '../types/index.js';
 
 export interface ParsedLogArgs {
   message: string;
   data: LogContext;
+  hasData: boolean;
   error: Error | undefined;
 }
 
-/** Read an object's own value at `key` without invoking any throwing getter's effect on the caller. */
-function readOwnPropertySafely(
-  obj: object,
-  key: string,
-): { ok: true; value: unknown } | { ok: false } {
-  try {
-    return { ok: true, value: (obj as Record<string, unknown>)[key] };
-  } catch {
-    return { ok: false };
-  }
-}
-
-/**
- * Merge an object arg's own enumerable keys into `data`, tolerating throwing
- * getters (SAFE-4) instead of letting one poisoned property crash the whole
- * log call via `Object.assign`.
- */
-function mergeDataSafely(data: LogContext, arg: LogContext): void {
-  for (const key of Object.keys(arg)) {
-    const read = readOwnPropertySafely(arg, key);
-    if (read.ok) {
-      data[key] = read.value;
-    } else {
+function mergeDataSafely(data: LogContext, arg: LogContext): boolean {
+  const keys = Object.keys(arg);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i]!;
+    try {
+      data[key] = arg[key];
+    } catch {
       data[key] = '[Unreadable Property]';
     }
   }
+  return keys.length > 0;
 }
 
 export function parseLogArgs(args: unknown[]): ParsedLogArgs {
+  if (args.length === 1) {
+    const arg0 = args[0];
+    if (typeof arg0 === 'string') {
+      return {
+        message: arg0 || 'Empty log',
+        data: {},
+        hasData: false,
+        error: undefined,
+      };
+    }
+  }
+
   let message = '';
   const data: LogContext = {};
+  let hasData = false;
   let error: Error | undefined;
 
-  for (const arg of args) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
     if (arg instanceof Error) {
       error = arg;
       if (!message) message = arg.message;
     } else if (typeof arg === 'string') {
       message = message ? `${message} ${arg}` : arg;
     } else if (arg !== null && typeof arg === 'object') {
-      mergeDataSafely(data, arg as LogContext);
+      if (mergeDataSafely(data, arg as LogContext)) {
+        hasData = true;
+      }
     } else if (
       typeof arg === 'number' ||
       typeof arg === 'boolean' ||
@@ -66,7 +59,7 @@ export function parseLogArgs(args: unknown[]): ParsedLogArgs {
     }
   }
 
-  if (!message && Object.keys(data).length > 0) {
+  if (!message && hasData) {
     message = 'Log data';
   }
   if (!message && error) {
@@ -76,5 +69,5 @@ export function parseLogArgs(args: unknown[]): ParsedLogArgs {
     message = 'Empty log';
   }
 
-  return { message, data, error };
+  return { message, data, hasData, error };
 }
