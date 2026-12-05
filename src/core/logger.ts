@@ -114,7 +114,13 @@ export class Logger implements ILogger {
 
   private checkShouldLog(level: LogLevel, g: Readonly<GlobalLoggerConfig>): boolean {
     if (!g.enabled) return false;
-    if (!isNamespaceEnabled(this.context)) return false;
+    if (
+      g.disabledNamespaces.length > 0 ||
+      g.enabledNamespaces.length !== 1 ||
+      g.enabledNamespaces[0] !== '*'
+    ) {
+      if (!isNamespaceEnabled(this.context)) return false;
+    }
 
     const floor =
       this.explicitUserMin ?? g.defaults.minLevel ?? this.envBaselineMin;
@@ -269,11 +275,13 @@ export class Logger implements ILogger {
             const sourceData =
               !this.hasOptionsMetadata && !hasAsyncMeta
                 ? data
-                : {
-                    ...asyncMeta,
-                    ...(this.hasOptionsMetadata ? this.options.metadata : undefined),
-                    ...(hasData ? data : undefined),
-                  };
+                : !hasData && !this.hasOptionsMetadata && hasAsyncMeta
+                  ? asyncMeta
+                  : {
+                      ...asyncMeta,
+                      ...(this.hasOptionsMetadata ? this.options.metadata : undefined),
+                      ...(hasData ? data : undefined),
+                    };
             entry.data = safeSerialize(sourceData, opts) as LogContext;
           }
 

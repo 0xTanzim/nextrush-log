@@ -120,6 +120,31 @@ function serializeObject(
 ): unknown {
   const { maxDepth, seen, depth } = options;
 
+  if (depth === 0) {
+    if (Array.isArray(value)) {
+      if (seen.has(value)) return PLACEHOLDERS.CIRCULAR;
+      if (depth >= maxDepth) return PLACEHOLDERS.MAX_DEPTH;
+      seen.add(value);
+      options.depth = 1;
+      try {
+        return serializeArray(value, options);
+      } finally {
+        options.depth = 0;
+        seen.delete(value);
+      }
+    }
+    const proto = Object.getPrototypeOf(value) as object | null;
+    if (proto === Object.prototype || proto === null) {
+      if (depth >= maxDepth) return PLACEHOLDERS.MAX_DEPTH;
+      options.depth = 1;
+      try {
+        return serializePlainObject(value, options);
+      } finally {
+        options.depth = 0;
+      }
+    }
+  }
+
   if (seen.has(value)) {
     return PLACEHOLDERS.CIRCULAR;
   }

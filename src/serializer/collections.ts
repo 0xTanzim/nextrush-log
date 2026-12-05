@@ -118,18 +118,43 @@ export function serializePlainObject(
       getRedactionMatcher(options.sensitiveKeys))
     : undefined;
   const limit = keys.length < options.maxKeys ? keys.length : options.maxKeys;
-  for (let i = 0; i < limit; i++) {
-    const key = keys[i]!;
-    try {
-      const value = (obj as Record<string, unknown>)[key];
+  const trackSeenLazily = options.depth === 1;
+  let addedToSeen = false;
 
-      if (matcher !== undefined && matchesCompiledRedaction(key, matcher)) {
-        serialized[key] = REDACTED_PLACEHOLDER;
-      } else {
+  try {
+    for (let i = 0; i < limit; i++) {
+      const key = keys[i]!;
+      try {
+        const value = (obj as Record<string, unknown>)[key];
+
+        if (matcher !== undefined && matchesCompiledRedaction(key, matcher)) {
+          serialized[key] = REDACTED_PLACEHOLDER;
+          continue;
+        }
+
+        if (value === null || typeof value === 'boolean') {
+          serialized[key] = value;
+          continue;
+        }
+
+        if (typeof value === 'number' && Number.isFinite(value)) {
+          serialized[key] = value;
+          continue;
+        }
+
+        if (trackSeenLazily && !addedToSeen && typeof value === 'object') {
+          options.seen.add(obj);
+          addedToSeen = true;
+        }
+
         serialized[key] = safeSerialize(value, options);
+      } catch {
+        serialized[key] = UNSERIALIZABLE_PLACEHOLDER;
       }
-    } catch {
-      serialized[key] = UNSERIALIZABLE_PLACEHOLDER;
+    }
+  } finally {
+    if (addedToSeen) {
+      options.seen.delete(obj);
     }
   }
 
